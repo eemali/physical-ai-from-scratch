@@ -10,9 +10,10 @@ permissions:
   pages: write
   id-token: write
 
+# Let a deploy that has started finish; a newer push queues behind it.
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   test:
