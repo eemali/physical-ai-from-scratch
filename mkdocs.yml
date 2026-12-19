@@ -78,7 +78,6 @@ nav:
   - Home: README.md
   - "Phase 0: Math foundations":
       - Overview: 00-math/README.md
-      - Interview questions: 00-math/interview-qa.md
       - Linear algebra: 00-math/notes/linear-algebra.md
       - Probability: 00-math/notes/probability.md
       - Optimization: 00-math/notes/optimization.md
