@@ -139,7 +139,7 @@ np.linalg.cond(X)          # 2.43e+06
 np.linalg.cond(X.T @ X)    # 5.88e+12, the square of cond(X)
 ```
 
-The smallest singular value is about $6 \times 10^{-6}$: the matrix is nearly rank-deficient, and inverting $\mathbf{X}^\top\mathbf{X}$ would multiply rounding errors by about $10^{12}$.
+The smallest singular value is about $6 \times 10^{-6}$: the matrix is nearly rank-deficient, and inverting $\mathbf{X}^\top\mathbf{X}$ would multiply rounding errors by about $10^{12}$. The damage is already visible: the smallest eigenvalue of $\mathbf{X}^\top\mathbf{X}$ comes out as $4.0567 \times 10^{-11}$, while the exact value $\sigma_{\min}^2$ is $4.0571 \times 10^{-11}$, so only 4 digits survive. The `allclose` check above still passes only because its absolute tolerance hides errors that small.
 
 ## Where it is used
 
