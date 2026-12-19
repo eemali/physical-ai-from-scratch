@@ -45,7 +45,11 @@ The **column space** of $\mathbf{A}$ is the set of all vectors $\mathbf{A}\mathb
 | No eigenvalue is zero | The matrix scales every eigenvector by a nonzero factor |
 | $\mathbf{A}\mathbf{x} = \mathbf{0}$ only for $\mathbf{x} = \mathbf{0}$ | Only the zero vector is mapped to zero |
 
-**Example:** the matrix $\begin{bmatrix} 1 & 2 \cr 2 & 4 \end{bmatrix}$ has rank 1, because the second column is twice the first. Its determinant is $1 \times 4 - 2 \times 2 = 0$, so it is not invertible.
+**Example:** the following matrix has rank 1, because the second column is twice the first:
+
+$$\mathbf{A} = \begin{bmatrix} 1 & 2 \cr 2 & 4 \end{bmatrix}$$
+
+Its determinant is $1 \times 4 - 2 \times 2 = 0$, so it is not invertible.
 
 **In ML:** if two features are copies of each other, $\mathbf{X}$ loses rank, $\mathbf{X}^\top\mathbf{X}$ is not invertible, and least squares has no unique solution. Ridge regression restores a unique solution (see section 5).
 
@@ -73,7 +77,11 @@ Here the columns of $\mathbf{Q}$ are the eigenvectors and $\boldsymbol{\Lambda}$
 
     Let $\mathbf{z}$ be one data sample with mean $\boldsymbol{\mu}$ and covariance $\boldsymbol{\Sigma} = \mathbb{E}[(\mathbf{z} - \boldsymbol{\mu})(\mathbf{z} - \boldsymbol{\mu})^\top]$. Projecting the centered sample onto a direction $\mathbf{x}$ gives the number $\mathbf{x}^\top(\mathbf{z} - \boldsymbol{\mu})$. The variance of these numbers is exactly $\mathbf{x}^\top \boldsymbol{\Sigma} \mathbf{x}$, and a variance, being an average of squares, cannot be negative.
 
-**Example:** the matrix $\begin{bmatrix} 2 & 1 \cr 1 & 2 \end{bmatrix}$ has eigenvalue 3 along $[1 \enspace 1]^\top$ and eigenvalue 1 along $[1 \enspace -1]^\top$. It stretches vectors three times along the diagonal and leaves the other diagonal unchanged.
+**Example:** the following matrix has eigenvalue 3 along $[1 \enspace 1]^\top$ and eigenvalue 1 along $[1 \enspace -1]^\top$:
+
+$$\mathbf{A} = \begin{bmatrix} 2 & 1 \cr 1 & 2 \end{bmatrix}$$
+
+It stretches vectors three times along the diagonal and leaves the other diagonal unchanged.
 
 **In ML:** the eigenvectors of a covariance matrix are the principal components used in PCA and the axes of the uncertainty ellipse in a Kalman filter. The eigenvalues of a Hessian describe the curvature that controls gradient descent (see [optimization](optimization.md)).
 
@@ -98,7 +106,9 @@ where $\mathbf{U}$ and $\mathbf{V}$ have orthonormal columns and $\boldsymbol{\S
 
     They therefore equal the eigenvalues only when the matrix is also PSD.
 
-**Example:** the symmetric PSD matrix in section 3 has eigenvalues 3 and 1, and the same singular values. In contrast, $\begin{bmatrix} 0 & 1 \cr 1 & 0 \end{bmatrix}$ is symmetric but not PSD: its eigenvalues are 1 and −1, while its singular values are 1 and 1.
+**Example:** the symmetric PSD matrix in section 3 has eigenvalues 3 and 1, and the same singular values. In contrast, the following matrix is symmetric but not PSD: its eigenvalues are 1 and −1, while its singular values are 1 and 1.
+
+$$\begin{bmatrix} 0 & 1 \cr 1 & 0 \end{bmatrix}$$
 
 **In ML:** PCA is computed from the SVD of the centered data, without forming the covariance matrix. LoRA fine-tunes a model with a low-rank update $\Delta\mathbf{W} = \mathbf{B}\mathbf{A}$, and model compression keeps only the largest singular values of each layer.
 
