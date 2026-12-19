@@ -23,6 +23,8 @@ The core insight in 2 to 3 sentences.
 
 ## Architecture
 
+<!-- Mermaid labels are plain text on GitHub: no $$ math, no underscores, no HTML such as <sub>, and no combining accents (write "m, bias-corrected", not m̂). Use Unicode such as η, ᵀ, ², √, and explain anything else in the text below the diagram. -->
+
 ```mermaid
 flowchart LR
     I[Inputs] --> E[Encoder] --> M[Core model] --> O[Outputs]
@@ -61,7 +63,7 @@ What each term means and why it is there.
 
 ## Interview questions
 
-<!-- Math rules for GitHub: inside answers, use $...$ inline and write a standalone equation on ONE line as $$...$$ (multi-line $$ and ```math blocks break here). Everywhere: never put a backslash before punctuation, because GitHub strips it; write \quad instead of \, or \; and \lbrace \rbrace instead of braces with backslashes. Don't glue inline math to a word or hyphen, and keep math out of <summary> titles. Mermaid labels are plain text on GitHub: no $$ math, no underscores and no combining accents (write "m, bias-corrected", not m̂); use Unicode such as η, ᵀ, ², √. -->
+<!-- Math rules for GitHub: inside answers, use $...$ inline and write a standalone equation on ONE line as $$...$$ (multi-line $$ and ```math blocks break here). Everywhere: never put a backslash before punctuation, because GitHub strips it; write \quad instead of \, or \; and \lbrace \rbrace instead of braces with backslashes. Don't glue inline math to a word or hyphen, and keep math out of <summary> titles. -->
 
 <details markdown="1">
 <summary>Question 1</summary>
