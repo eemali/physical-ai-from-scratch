@@ -76,14 +76,14 @@ The first term doesn't depend on $\mathbf{w}$, so maximizing the likelihood is t
 
 ```mermaid
 flowchart LR
-    X[Features X] --> B["Add a bias column of ones: X<sub>b</sub>"]
-    B --> P["Predict ŷ = X<sub>b</sub>w"]
+    X[Features X] --> B[Add a bias column of ones to X]
+    B --> P["Predict ŷ = Xw"]
     P --> L[MSE loss]
-    L --> G["Gradient (2/n) X<sub>b</sub>ᵀ(ŷ − y)"]
+    L --> G["Gradient (2/n) Xᵀ(ŷ − y)"]
     G -->|"w ← w − η ∇L"| P
 ```
 
-The closed form skips the loop entirely and jumps straight to the point where the gradient is zero.
+After the second box, $\mathbf{X}$ includes the bias column ($\mathbf{X}_b$ in the equations above). The closed form skips the loop entirely and jumps straight to the point where the gradient is zero.
 
 ## Code
 
