@@ -27,7 +27,7 @@ flowchart TB
 
 | Phase | Focus | Key builds | Status |
 | --- | --- | --- | --- |
-| [1. Classical ML](01-classical-ml/README.md) | Math refresh, regression, trees, SVM, evaluation | NumPy linear and logistic regression, MLP with backprop, PCA, k-means, decision tree | In progress: 1 of 6 builds |
+| [1. Classical ML](01-classical-ml/README.md) | Math refresh, regression, trees, SVM, evaluation | NumPy linear and logistic regression, MLP with backprop, PCA, k-means, decision tree | In progress: math refresher done, 1 of 6 builds |
 | 2. CNNs | Training mechanics, ResNet, detection, segmentation, self-supervised vision | ResNet-18, U-Net, DINOv2 linear probe | Not started |
 | 3. Transformers | Attention, positional encoding, efficiency, ViT | GPT from scratch, ViT, KV cache | Not started |
 | 4. LLMs and VLMs | Scaling, fine-tuning, DPO, CLIP, VLM architectures, distributed training | LoRA fine-tune of a small VLM | Not started |
