@@ -12,7 +12,7 @@ Explain it as you would to a colleague at a whiteboard, with no equations. Use a
 ## Math
 
 $$
-\text{key equation}
+\hat{y} = f(\mathbf{x}; \theta)
 $$
 
 Define every symbol. Derive the important step rather than just stating the result.
