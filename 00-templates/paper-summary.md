@@ -61,6 +61,8 @@ What each term means and why it is there.
 
 ## Interview questions
 
+<!-- Inside answers, GitHub renders only one-line math: use $...$ inline, and write a standalone equation on ONE line as $$...$$ with a blank line before and after. Multi-line $$ blocks and ```math blocks break on GitHub here. -->
+
 <details markdown="1">
 <summary>Question 1</summary>
 

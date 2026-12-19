@@ -159,15 +159,11 @@ When the number of features is large (solving a $d \times d$ system costs about 
 
 Assume each target is the linear prediction plus Gaussian noise:
 
-```math
-y_i = \mathbf{x}_{b,i}^\top\mathbf{w} + \varepsilon_i, \qquad \varepsilon_i \sim \mathcal{N}(0, \sigma^2)
-```
+$$y_i = \mathbf{x}_{b,i}^\top\mathbf{w} + \varepsilon_i, \qquad \varepsilon_i \sim \mathcal{N}(0, \sigma^2)$$
 
 Then the log-likelihood of the data is
 
-```math
-\log p(\mathbf{y} \mid \mathbf{X}, \mathbf{w}) = \text{const} - \frac{1}{2\sigma^2} \sum_{i=1}^{n} (y_i - \mathbf{x}_{b,i}^\top\mathbf{w})^2
-```
+$$\log p(\mathbf{y} \mid \mathbf{X}, \mathbf{w}) = \text{const} - \frac{1}{2\sigma^2} \sum_{i=1}^{n} (y_i - \mathbf{x}_{b,i}^\top\mathbf{w})^2$$
 
 Maximizing it over $\mathbf{w}$ is the same as minimizing the sum of squared errors. So choosing MSE means assuming Gaussian noise with constant variance. Laplace noise would give L1 loss instead.
 
