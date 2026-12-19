@@ -48,14 +48,14 @@ def concept(x: np.ndarray) -> np.ndarray:
 
 ## Interview questions
 
-<details>
+<details markdown="1">
 <summary>Question 1</summary>
 
 Answer.
 
 </details>
 
-<details>
+<details markdown="1">
 <summary>Question 2</summary>
 
 Answer.

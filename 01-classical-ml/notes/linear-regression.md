@@ -140,28 +140,28 @@ In practice, libraries solve least squares with a QR or SVD decomposition rather
 
 ## Interview questions
 
-<details>
+<details markdown="1">
 <summary>Derive the closed-form solution of linear regression.</summary>
 
 Write the loss as $L(\mathbf{w}) = \frac{1}{n}(\mathbf{X}_b\mathbf{w} - \mathbf{y})^\top(\mathbf{X}_b\mathbf{w} - \mathbf{y})$. Its gradient is $\frac{2}{n}\mathbf{X}_b^\top(\mathbf{X}_b\mathbf{w} - \mathbf{y})$. The loss is convex, so set the gradient to zero: $\mathbf{X}_b^\top\mathbf{X}_b\mathbf{w} = \mathbf{X}_b^\top\mathbf{y}$. If $\mathbf{X}_b^\top\mathbf{X}_b$ is invertible (no collinear features), $\mathbf{w}^* = (\mathbf{X}_b^\top\mathbf{X}_b)^{-1}\mathbf{X}_b^\top\mathbf{y}$. Geometrically, the residual is orthogonal to every feature column, so the prediction is the projection of $\mathbf{y}$ onto the column space of $\mathbf{X}_b$.
 
 </details>
 
-<details>
+<details markdown="1">
 <summary>When would you use gradient descent instead of the closed form?</summary>
 
 When the number of features is large (solving a $d \times d$ system costs about $O(d^3)$), when the data doesn't fit in memory or arrives as a stream (mini-batch gradient descent processes it in chunks), or when you add a loss or regularizer that has no closed form, such as L1 (lasso). The closed form is better for small, well-conditioned problems because it is exact and has no learning rate to tune.
 
 </details>
 
-<details>
+<details markdown="1">
 <summary>Why is MSE the maximum-likelihood loss under Gaussian noise?</summary>
 
 If $y_i = \mathbf{x}_{b,i}^\top\mathbf{w} + \varepsilon_i$ with $\varepsilon_i \sim \mathcal{N}(0, \sigma^2)$, the log-likelihood is a constant minus $\frac{1}{2\sigma^2}\sum_i (y_i - \mathbf{x}_{b,i}^\top\mathbf{w})^2$. Maximizing it over $\mathbf{w}$ is the same as minimizing the sum of squared errors. So choosing MSE means assuming Gaussian noise with constant variance. Laplace noise would give L1 loss instead.
 
 </details>
 
-<details>
+<details markdown="1">
 <summary>What are the assumptions of linear regression, and what happens when they break?</summary>
 
 1. **Linearity:** the target is a linear function of the features. If not, the model underfits; add feature transformations or use a nonlinear model.

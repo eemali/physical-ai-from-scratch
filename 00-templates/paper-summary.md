@@ -61,14 +61,14 @@ What each term means and why it is there.
 
 ## Interview questions
 
-<details>
+<details markdown="1">
 <summary>Question 1</summary>
 
 Answer.
 
 </details>
 
-<details>
+<details markdown="1">
 <summary>Question 2</summary>
 
 Answer.
