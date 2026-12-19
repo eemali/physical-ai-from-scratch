@@ -10,7 +10,7 @@ This repo is my structured path from machine-learning fundamentals to robot foun
 flowchart TB
     subgraph F[Foundations]
         direction LR
-        P1[1. Classical ML] --> P2[2. CNNs] --> P3[3. Transformers]
+        P0[0. Math] --> P1[1. Classical ML] --> P2[2. CNNs] --> P3[3. Transformers]
     end
     subgraph G[Language and generative models]
         direction LR
@@ -27,7 +27,8 @@ flowchart TB
 
 | Phase | Focus | Key builds | Status |
 | --- | --- | --- | --- |
-| [1. Classical ML](01-classical-ml/README.md) | Math refresh, regression, trees, SVM, evaluation | NumPy linear and logistic regression, MLP with backprop, PCA, k-means, decision tree | In progress: math refresher done, 2 of 6 builds |
+| [0. Math foundations](00-math/README.md) | Linear algebra, probability, optimization | Gradient descent, momentum and Adam on a quadratic | Done: 3 notes |
+| [1. Classical ML](01-classical-ml/README.md) | Regression, trees, SVM, evaluation | NumPy linear and logistic regression, MLP with backprop, PCA, k-means, decision tree | In progress: 2 of 6 builds |
 | 2. CNNs | Training mechanics, ResNet, detection, segmentation, self-supervised vision | ResNet-18, U-Net, DINOv2 linear probe | Not started |
 | 3. Transformers | Attention, positional encoding, efficiency, ViT | GPT from scratch, ViT, KV cache | Not started |
 | 4. LLMs and VLMs | Scaling, fine-tuning, DPO, CLIP, VLM architectures, distributed training | LoRA fine-tune of a small VLM | Not started |
@@ -38,16 +39,16 @@ flowchart TB
 
 ## How notes are written
 
-Every note follows a template in `templates/`:
+Every note starts from a template in `templates/`. The templates are guides rather than fixed structures: a section such as Code or Diagram is left out when it does not help to explain the topic.
 
-- [`paper-summary.md`](templates/paper-summary.md): one per paper, with problem, key idea, architecture, objective, results and limitations
-- [`concept-note.md`](templates/concept-note.md): one per concept, with intuition, math, a diagram, code and interview questions
+- [`paper-summary.md`](templates/paper-summary.md): one per paper, with the problem, key idea, architecture, objective, results and limitations
+- [`concept-note.md`](templates/concept-note.md): one per concept, with the intuition, math, a diagram, code and interview questions
 
 Diagrams use [Mermaid](https://mermaid.js.org/), which GitHub renders directly. Equations use LaTeX.
 
 ## Repo layout
 
-Each phase gets its own folder as I reach it:
+Each phase has its own folder, which is created when the phase starts:
 
 ```
 NN-phase-name/

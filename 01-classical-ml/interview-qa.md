@@ -3,21 +3,18 @@
 Every topic note ends with its own interview questions and answers. This page is the index: it links to them, lists the questions still waiting for their note, and holds the few questions that span several topics.
 
 > [!TIP]
-> Answer aloud first, then open the answer. If your answer needs more than about 5 sentences, the idea isn't clear yet.
+> Answer each question aloud before you open the answer. If your answer needs more than about five sentences, the idea is probably not yet clear.
 
 ## Answered in notes
 
 | Note | Questions |
 | --- | --- |
-| [Math refresher: linear algebra](../00-math/notes/linear-algebra.md#interview-questions) | SVD vs eigen-decomposition · rank · condition number · symmetric matrices and PSD · gradient of wᵀAw · gradient of a linear layer |
-| [Math refresher: probability](../00-math/notes/probability.md#interview-questions) | Cross-entropy from maximum likelihood · MLE vs MAP and L2 · KL divergence and its asymmetry · forward vs reverse KL · Bayes' rule example · biased variance estimate · why log-likelihood |
-| [Math refresher: optimization](../00-math/notes/optimization.md#interview-questions) | Learning-rate schedules · momentum and Adam vs gradient descent · stable learning rate and conditioning · mini-batch SGD and batch size · Adam with L2 vs AdamW · warmup · convexity and local minima |
 | [Linear regression](notes/linear-regression.md#interview-questions) | Closed-form derivation · closed form vs gradient descent · MSE as maximum likelihood · assumptions and what breaks |
 | [Logistic regression and regularization](notes/logistic-regression.md#interview-questions) | Why it is a linear classifier · why L1 is sparse and L2 isn't · gradient derivation · why not MSE · separable data · reading a coefficient · more than two classes |
 
 ## Waiting for their note
 
-These move into the note when it's written, and the note gets a row in the table above.
+These questions move into their note when the note is written, and the note then gets a row in the table above. The math foundations questions are listed in [Phase 0: Interview questions](../00-math/interview-qa.md).
 
 **Evaluation**
 
