@@ -1,88 +1,70 @@
 # Phase 1: Interview questions
 
-Questions I should be able to answer without notes by the end of Phase 1. Answers are written in my own words as I study each topic; open a question to see its answer.
+Every topic note ends with its own interview questions and answers. This page is the index: it links to them, lists the questions still waiting for their note, and holds the few questions that span several topics.
 
 > [!TIP]
-> Answer aloud first, then write. If the written answer needs more than about 5 sentences, the idea isn't clear yet.
+> Answer aloud first, then open the answer. If your answer needs more than about 5 sentences, the idea isn't clear yet.
 
-## Math foundations
+## Answered in notes
 
-<details markdown="1">
-<summary>Derive cross-entropy loss from maximum likelihood.</summary>
+| Note | Questions |
+| --- | --- |
+| [Linear regression](notes/linear-regression.md#interview-questions) | Closed-form derivation · closed form vs gradient descent · MSE as maximum likelihood · assumptions and what breaks |
 
-_Answer to be written._
+## Waiting for their note
 
-</details>
+These move into the note when it's written, and the note gets a row in the table above.
 
-<details markdown="1">
-<summary>What is the difference between MLE and MAP, and how does L2 regularization relate to MAP?</summary>
+**Math refresher: probability**
 
-_Answer to be written._
+- Derive cross-entropy loss from maximum likelihood.
+- What is the difference between MLE and MAP, and how does L2 regularization relate to MAP?
+- What does KL divergence measure, and why is it not symmetric?
 
-</details>
+**Math refresher: optimization**
 
-<details markdown="1">
-<summary>What does KL divergence measure, and why is it not symmetric?</summary>
+- Why does gradient descent need a learning rate schedule? What goes wrong if the rate is too high or too low?
+- How do momentum and Adam improve on plain gradient descent?
 
-_Answer to be written._
+**Logistic regression and regularization**
 
-</details>
+- Why does L1 give sparse weights and L2 doesn't?
+- Why is logistic regression a linear classifier even though it uses a sigmoid?
 
-<details markdown="1">
-<summary>How does PCA relate to SVD? How do you choose the number of components?</summary>
+**Evaluation**
 
-_Answer to be written._
+- Your dataset is 99% negative. Why is accuracy misleading, and what would you measure instead?
+- What does it mean for a classifier to be well calibrated, and how would you check it?
 
-</details>
+**PCA**
 
-## Optimization
+- How does PCA relate to SVD? How do you choose the number of components?
 
-<details markdown="1">
-<summary>Why does gradient descent need a learning rate schedule? What goes wrong if the rate is too high or too low?</summary>
+**k-means and Gaussian mixtures**
 
-_Answer to be written._
+- How does k-means work, and what are its failure modes?
+- How does EM fit a Gaussian mixture model? How is it related to k-means?
 
-</details>
+**Decision trees and ensembles**
 
-<details markdown="1">
-<summary>How do momentum and Adam improve on plain gradient descent?</summary>
+- How does a decision tree choose a split? Compare Gini impurity and entropy.
+- Bagging vs boosting: how do random forests and gradient boosting differ in what they reduce?
 
-_Answer to be written._
+**SVM**
 
-</details>
+- What is the kernel trick, and when would an SVM with an RBF kernel overfit?
 
-## Supervised models
+**MLP and backpropagation**
 
-<details markdown="1">
-<summary>Why does L1 give sparse weights and L2 doesn't?</summary>
+- Walk through backpropagation for a 2-layer MLP with a softmax output.
+- What is a gradient check, and why is it worth doing on a from-scratch implementation?
 
-_Answer to be written._
+## Cross-topic questions
 
-</details>
-
-<details markdown="1">
-<summary>Why is logistic regression a linear classifier even though it uses a sigmoid?</summary>
-
-_Answer to be written._
-
-</details>
+<!-- Inside answers, GitHub renders only one-line math: use $...$ inline, and write a standalone equation on ONE line as $$...$$ with a blank line before and after. Multi-line $$ blocks and ```math blocks break on GitHub here. -->
 
 <details markdown="1">
-<summary>What is the kernel trick, and when would an SVM with an RBF kernel overfit?</summary>
-
-_Answer to be written._
-
-</details>
-
-<details markdown="1">
-<summary>How does a decision tree choose a split? Compare Gini impurity and entropy.</summary>
-
-_Answer to be written._
-
-</details>
-
-<details markdown="1">
-<summary>Bagging vs boosting: how do random forests and gradient boosting differ in what they reduce?</summary>
+<summary>Explain the bias-variance trade-off with an example.</summary>
 
 _Answer to be written._
 
@@ -95,63 +77,8 @@ _Answer to be written._
 
 </details>
 
-## Evaluation
-
-<details markdown="1">
-<summary>Explain the bias-variance trade-off with an example.</summary>
-
-_Answer to be written._
-
-</details>
-
-<details markdown="1">
-<summary>Your dataset is 99% negative. Why is accuracy misleading, and what would you measure instead?</summary>
-
-_Answer to be written._
-
-</details>
-
-<details markdown="1">
-<summary>What does it mean for a classifier to be well calibrated, and how would you check it?</summary>
-
-_Answer to be written._
-
-</details>
-
-## Unsupervised learning
-
-<details markdown="1">
-<summary>How does k-means work, and what are its failure modes?</summary>
-
-_Answer to be written._
-
-</details>
-
-<details markdown="1">
-<summary>How does EM fit a Gaussian mixture model? How is it related to k-means?</summary>
-
-_Answer to be written._
-
-</details>
-
 <details markdown="1">
 <summary>How does a Kalman filter relate to Bayesian inference?</summary>
-
-_Answer to be written._
-
-</details>
-
-## Neural network basics
-
-<details markdown="1">
-<summary>Walk through backpropagation for a 2-layer MLP with a softmax output.</summary>
-
-_Answer to be written._
-
-</details>
-
-<details markdown="1">
-<summary>What is a gradient check, and why is it worth doing on a from-scratch implementation?</summary>
 
 _Answer to be written._
 
