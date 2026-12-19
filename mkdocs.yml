@@ -58,6 +58,12 @@ markdown_extensions:
       generic: true
   - pymdownx.superfences:
       custom_fences:
+        - name: math              # ```math blocks, GitHub's own math syntax
+          class: arithmatex
+          format: !!python/object/apply:pymdownx.arithmatex.arithmatex_fenced_format
+            kwds:
+              mode: generic
+              tag: div
         - name: mermaid
           class: mermaid
           format: !!python/name:pymdownx.superfences.fence_code_format
