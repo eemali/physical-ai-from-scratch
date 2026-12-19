@@ -64,6 +64,7 @@ Use scikit-learn or XGBoost (focus on understanding, not reimplementation):
 
 | Build | Metric | Result |
 | --- | --- | --- |
+| [Linear regression](notes/linear-regression.md) | MSE on synthetic data (200 samples, 1 feature) | 0.262 with both methods; gradient descent within 0.1% of the closed form in 20 iterations |
 | Logistic regression | Test accuracy | |
 | MLP on MNIST | Test accuracy | |
 | PCA | Variance explained by top 50 components | |
