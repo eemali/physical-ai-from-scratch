@@ -1,6 +1,6 @@
 # Linear regression
 
-**Phase:** 1 · **Code:** [`linear_regression.py`](../code/linear_regression.py) · **Related:** logistic regression, regularization
+**Phase:** 1 · **Code:** [`linear_regression.py`](../code/linear_regression.py) · **Related:** math refreshers on [linear algebra](math/linear-algebra.md) (projection, normal equations), [probability](math/probability.md) (maximum likelihood) and [optimization](math/optimization.md) (gradient descent); logistic regression and regularization (coming next)
 
 > [!NOTE]
 > Linear regression predicts a number as a weighted sum of input features, choosing the weights that minimize the mean squared error. It is the simplest model with all the parts every later model has: parameters, a loss, a gradient and an optimizer.
@@ -76,10 +76,10 @@ The first term doesn't depend on $\mathbf{w}$, so maximizing the likelihood is t
 
 ```mermaid
 flowchart LR
-    X[Features X] --> B[Add a bias column of ones to X]
-    B --> P["Predict ŷ = Xw"]
+    X[Features X] --> B["Add a bias column of ones: X<sub>b</sub>"]
+    B --> P["Predict ŷ = X<sub>b</sub>w"]
     P --> L[MSE loss]
-    L --> G["Gradient (2/n) Xᵀ(ŷ − y)"]
+    L --> G["Gradient (2/n) X<sub>b</sub>ᵀ(ŷ − y)"]
     G -->|"w ← w − η ∇L"| P
 ```
 

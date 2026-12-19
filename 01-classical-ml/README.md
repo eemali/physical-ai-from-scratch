@@ -24,7 +24,7 @@ flowchart TB
 | [Linear algebra](notes/math/linear-algebra.md) | Eigen-decomposition, SVD, PCA, matrix calculus for gradients |
 | [Probability](notes/math/probability.md) | MLE vs MAP, Bayes' rule, Gaussians, KL divergence, entropy and cross-entropy |
 | [Optimization](notes/math/optimization.md) | Gradient descent, momentum, Adam, learning-rate schedules, convexity |
-| Supervised models | Linear and logistic regression, L1/L2 regularization, SVM and kernels, decision trees, random forests, gradient boosting |
+| Supervised models | [Linear](notes/linear-regression.md) and logistic regression, L1/L2 regularization, SVM and kernels, decision trees, random forests, gradient boosting |
 | Evaluation | Bias-variance trade-off, cross-validation, precision/recall, ROC-AUC, calibration, class imbalance |
 | Unsupervised | k-means, Gaussian mixture models with EM, and their link to Kalman filtering |
 
