@@ -21,7 +21,7 @@ flowchart TB
 
 | Area | Topics |
 | --- | --- |
-| Linear algebra | Eigen-decomposition, SVD, PCA, matrix calculus for gradients |
+| [Linear algebra](notes/math/linear-algebra.md) | Eigen-decomposition, SVD, PCA, matrix calculus for gradients |
 | Probability | MLE vs MAP, Bayes' rule, Gaussians, KL divergence, entropy and cross-entropy |
 | Optimization | Gradient descent, momentum, Adam, learning-rate schedules, convexity |
 | Supervised models | Linear and logistic regression, L1/L2 regularization, SVM and kernels, decision trees, random forests, gradient boosting |
@@ -29,6 +29,12 @@ flowchart TB
 | Unsupervised | k-means, Gaussian mixture models with EM, and their link to Kalman filtering |
 
 ## What to build
+
+Math refresher notes, written first:
+
+- [x] [Linear algebra](notes/math/linear-algebra.md): projection, rank, eigen-decomposition, SVD, condition number, matrix calculus
+- [ ] Probability: Bayes' rule, Gaussians, MLE vs MAP, entropy, cross-entropy, KL divergence
+- [ ] Optimization: convexity, gradient descent, momentum, Adam, learning-rate schedules
 
 Implement from scratch in NumPy:
 

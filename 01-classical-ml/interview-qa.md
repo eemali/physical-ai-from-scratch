@@ -9,6 +9,7 @@ Every topic note ends with its own interview questions and answers. This page is
 
 | Note | Questions |
 | --- | --- |
+| [Math refresher: linear algebra](notes/math/linear-algebra.md#interview-questions) | SVD vs eigen-decomposition · rank · condition number · symmetric matrices and PSD · gradient of wᵀAw · gradient of a linear layer |
 | [Linear regression](notes/linear-regression.md#interview-questions) | Closed-form derivation · closed form vs gradient descent · MSE as maximum likelihood · assumptions and what breaks |
 
 ## Waiting for their note
