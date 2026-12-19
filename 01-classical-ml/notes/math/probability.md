@@ -99,7 +99,7 @@ $$
 \mathcal{L} = -\sum_{i=1}^{n} \Big[ y_i \log \hat{p}_i + (1 - y_i) \log (1 - \hat{p}_i) \Big]
 $$
 
-With $K$ classes and a softmax output, the same argument gives the categorical cross-entropy $-\sum_i \log \hat{p}_{i, y_i}$: the negative log-probability the model gave to the correct class.
+With $K$ classes and a softmax output, the same argument gives the categorical cross-entropy $-\sum_i \log \hat{p} _{i, y_i}$: the negative log-probability the model gave to the correct class. Here $\hat{p} _{i, y_i}$ means the entry of the softmax output for sample $i$ at its true class $y_i$. For example, if sample $i$ is labelled class 3, it is the probability the model gave to class 3.
 
 ## Diagram
 
