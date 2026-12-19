@@ -61,7 +61,7 @@ What each term means and why it is there.
 
 ## Interview questions
 
-<!-- Inside answers, GitHub renders only one-line math: use $...$ inline, and write a standalone equation on ONE line as $$...$$ with a blank line before and after. Multi-line $$ blocks and ```math blocks break on GitHub here. -->
+<!-- Math rules for GitHub: inside answers, use $...$ inline and write a standalone equation on ONE line as $$...$$ (multi-line $$ and ```math blocks break here). Everywhere: never put a backslash before punctuation, because GitHub strips it; write \quad instead of \, or \; and \lbrace \rbrace instead of braces with backslashes. Don't glue inline math to a word or hyphen, and keep math out of <summary> titles. -->
 
 <details markdown="1">
 <summary>Question 1</summary>
