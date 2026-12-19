@@ -150,14 +150,26 @@ Write the loss as $L(\mathbf{w}) = \frac{1}{n}(\mathbf{X}_b\mathbf{w} - \mathbf{
 <details markdown="1">
 <summary>When would you use gradient descent instead of the closed form?</summary>
 
-When the number of features is large (solving a $d \times d$ system costs about $O(d^3)$), when the data doesn't fit in memory or arrives as a stream (mini-batch gradient descent processes it in chunks), or when you add a loss or regularizer that has no closed form, such as L1 (lasso). The closed form is better for small, well-conditioned problems because it is exact and has no learning rate to tune.
+When the number of features is large (solving a $d \times d$ system costs about $O(d^3)$ time), when the data doesn't fit in memory or arrives as a stream (mini-batch gradient descent processes it in chunks), or when you add a loss or regularizer that has no closed form, such as L1 (lasso). The closed form is better for small, well-conditioned problems because it is exact and has no learning rate to tune.
 
 </details>
 
 <details markdown="1">
 <summary>Why is MSE the maximum-likelihood loss under Gaussian noise?</summary>
 
-If $y_i = \mathbf{x}_{b,i}^\top\mathbf{w} + \varepsilon_i$ with $\varepsilon_i \sim \mathcal{N}(0, \sigma^2)$, the log-likelihood is a constant minus $\frac{1}{2\sigma^2}\sum_i (y_i - \mathbf{x}_{b,i}^\top\mathbf{w})^2$. Maximizing it over $\mathbf{w}$ is the same as minimizing the sum of squared errors. So choosing MSE means assuming Gaussian noise with constant variance. Laplace noise would give L1 loss instead.
+Assume each target is the linear prediction plus Gaussian noise:
+
+$$
+y_i = \mathbf{x}_{b,i}^\top\mathbf{w} + \varepsilon_i, \qquad \varepsilon_i \sim \mathcal{N}(0, \sigma^2)
+$$
+
+Then the log-likelihood of the data is
+
+$$
+\log p(\mathbf{y} \mid \mathbf{X}, \mathbf{w}) = \text{const} - \frac{1}{2\sigma^2} \sum_{i=1}^{n} (y_i - \mathbf{x}_{b,i}^\top\mathbf{w})^2
+$$
+
+Maximizing it over $\mathbf{w}$ is the same as minimizing the sum of squared errors. So choosing MSE means assuming Gaussian noise with constant variance. Laplace noise would give L1 loss instead.
 
 </details>
 
