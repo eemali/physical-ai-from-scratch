@@ -38,7 +38,7 @@ flowchart TB
 
 ## How notes are written
 
-Every note follows a template in [`00-templates/`](00-templates/):
+Every note follows a template in `00-templates/`:
 
 - [`paper-summary.md`](00-templates/paper-summary.md): one per paper, with problem, key idea, architecture, objective, results and limitations
 - [`concept-note.md`](00-templates/concept-note.md): one per concept, with intuition, math, a diagram, code and interview questions
