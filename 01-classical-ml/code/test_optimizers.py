@@ -42,6 +42,6 @@ def test_warmup_cosine_schedule():
     lrs = [opt.warmup_cosine_lr(s, 100, 10, lr_max=1e-3) for s in range(100)]
     assert lrs[0] == pytest.approx(1e-4)
     assert lrs[9] == pytest.approx(1e-3)
-    assert all(a <= b for a, b in zip(lrs[:10], lrs[1:10], strict=False))
-    assert all(a >= b for a, b in zip(lrs[10:], lrs[11:], strict=False))
+    assert all(a <= b for a, b in zip(lrs[:9], lrs[1:10], strict=True))  # warmup rises
+    assert all(a >= b for a, b in zip(lrs[9:-1], lrs[10:], strict=True))  # cosine falls
     assert opt.warmup_cosine_lr(100, 100, 10, lr_max=1e-3) == pytest.approx(0.0)
