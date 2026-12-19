@@ -52,7 +52,7 @@ Use scikit-learn or XGBoost (focus on understanding, not reimplementation):
 
 - [ ] The NumPy MLP trains on MNIST to above 95% test accuracy
 - [ ] You can derive the MLP's backprop on a whiteboard without notes
-- [ ] Every interview question for this phase has a written answer
+- [ ] Every question in [Interview questions](interview-qa.md) has a written answer
 
 ## Resources
 

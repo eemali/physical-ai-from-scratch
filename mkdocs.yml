@@ -67,6 +67,7 @@ nav:
   - Home: README.md
   - "Phase 1: Classical ML":
       - Overview: 01-classical-ml/README.md
+      - Interview questions: 01-classical-ml/interview-qa.md
   - Templates:
       - Paper summary: 00-templates/paper-summary.md
       - Concept note: 00-templates/concept-note.md
