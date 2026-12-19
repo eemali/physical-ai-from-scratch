@@ -1,6 +1,6 @@
 # Math refresher: linear algebra
 
-**Phase:** 1 · **Related:** [probability](probability.md), optimization, [linear regression](../linear-regression.md)
+**Phase:** 1 · **Related:** [probability](probability.md), [optimization](optimization.md), [linear regression](../linear-regression.md)
 
 > [!NOTE]
 > Linear algebra is the language of ML: data is a matrix, a model layer is a matrix, and training is calculus on matrices. Four ideas carry most of the weight: matrices as transformations, eigen-decomposition, the singular value decomposition (SVD), and matrix calculus for gradients.
@@ -88,7 +88,7 @@ $$
 \kappa(\mathbf{X}) = \frac{\sigma_{\max}}{\sigma_{\min}}
 $$
 
-A large $\kappa$ means small errors in the input become large errors in the solution. Because $\mathbf{X}^\top\mathbf{X}$ squares the singular values, it also squares the condition number: $\kappa(\mathbf{X}^\top\mathbf{X}) = \kappa(\mathbf{X})^2$. That is the main reason to solve least squares with `np.linalg.lstsq` (which works on $\mathbf{X}$ through an SVD) rather than inverting $\mathbf{X}^\top\mathbf{X}$. The condition number of the Hessian also sets how slowly gradient descent converges (see the optimization note).
+A large $\kappa$ means small errors in the input become large errors in the solution. Because $\mathbf{X}^\top\mathbf{X}$ squares the singular values, it also squares the condition number: $\kappa(\mathbf{X}^\top\mathbf{X}) = \kappa(\mathbf{X})^2$. That is the main reason to solve least squares with `np.linalg.lstsq` (which works on $\mathbf{X}$ through an SVD) rather than inverting $\mathbf{X}^\top\mathbf{X}$. The condition number of the Hessian also sets how slowly gradient descent converges (see the [optimization](optimization.md) note).
 
 ### Matrix calculus
 

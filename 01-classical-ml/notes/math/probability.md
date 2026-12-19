@@ -1,6 +1,6 @@
 # Math refresher: probability
 
-**Phase:** 1 · **Related:** [linear algebra](linear-algebra.md), optimization, [linear regression](../linear-regression.md)
+**Phase:** 1 · **Related:** [linear algebra](linear-algebra.md), [optimization](optimization.md), [linear regression](../linear-regression.md)
 
 > [!NOTE]
 > Almost every ML loss is a probability statement in disguise: mean squared error assumes Gaussian noise, cross-entropy is the negative log-likelihood of a categorical model, and regularization is a prior on the weights. Bayes' rule, maximum likelihood, and the entropy family (entropy, cross-entropy, KL divergence) connect all of them.
