@@ -142,7 +142,7 @@ A simulation of 200,000 samples of size $n = 5$ from a standard Gaussian gives a
 - **Every classification loss** from Phase 1 onwards is cross-entropy; **next-token prediction** in LLMs (Phase 3–4) is categorical cross-entropy over the vocabulary.
 - **Regularization** (Phase 1): L2 weight decay is a Gaussian prior, L1 a Laplace prior.
 - **VAEs and diffusion models** (Phase 5): the training objective is a likelihood bound with a KL term between distributions.
-- **RLHF and DPO** (Phase 4) and **PPO** (Phase 6): a KL penalty keeps the trained policy close to a reference policy.
+- **RLHF and DPO** (Phase 4): a KL penalty, explicit in RLHF and built into the DPO loss, keeps the fine-tuned model close to a reference model. **PPO** (Phase 6) limits how far each update moves the policy, usually by clipping and sometimes with a KL penalty.
 - **Stochastic robot policies** (Phase 6–7): a policy outputs a distribution over actions, and behaviour cloning maximizes the likelihood of the demonstrated actions.
 - **Kalman filters and sensor fusion**: Bayes' rule with Gaussians, where the posterior after each measurement is again Gaussian.
 
@@ -193,7 +193,7 @@ KL divergence measures the extra average surprise, or extra bits or nats, from u
 <details markdown="1">
 <summary>What is the difference between forward and reverse KL, and where is each used?</summary>
 
-Forward KL, $D_{\mathrm{KL}}(p \parallel q)$, averages over the true distribution $p$. It punishes the model for giving low probability anywhere the data has mass, so it is mode-covering: a single Gaussian fitted to two peaks spreads over both. Maximum likelihood training minimizes forward KL. Reverse KL, $D_{\mathrm{KL}}(q \parallel p)$, averages over the model $q$. It punishes the model for putting mass where the data has none, so it is mode-seeking: the same Gaussian locks onto one peak. Variational inference, including the VAE objective, uses reverse KL; the KL penalties in RLHF and PPO keep the new policy close to a reference policy.
+Forward KL, $D_{\mathrm{KL}}(p \parallel q)$, averages over the true distribution $p$. It punishes the model for giving low probability anywhere the data has mass, so it is mode-covering: a single Gaussian fitted to two peaks spreads over both. Maximum likelihood training minimizes forward KL. Reverse KL, $D_{\mathrm{KL}}(q \parallel p)$, averages over the model $q$. It punishes the model for putting mass where the data has none, so it is mode-seeking: the same Gaussian locks onto one peak. Variational inference, including the VAE objective, uses reverse KL. So does the KL penalty in RLHF, which averages over the model being trained and keeps it close to a reference model.
 
 </details>
 
