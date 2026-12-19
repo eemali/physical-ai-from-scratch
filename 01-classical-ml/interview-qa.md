@@ -14,7 +14,7 @@ Every topic note ends with its own interview questions and answers. This page is
 
 ## Waiting for their note
 
-These questions move into their note when the note is written, and the note then gets a row in the table above. The math foundations questions are listed in [Phase 0: Interview questions](../00-math/interview-qa.md).
+These questions move into their note when the note is written, and the note then gets a row in the table above. The math foundations questions are in each Phase 0 note, and the questions that connect them are in the [Phase 0 overview](../00-math/README.md).
 
 **Evaluation**
 
