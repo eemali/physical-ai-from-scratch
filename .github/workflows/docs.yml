@@ -23,17 +23,13 @@ jobs:
       - name: Build site
         run: uv run --only-group docs mkdocs build --strict
       - name: Upload site
-        if: vars.DEPLOY_DOCS == 'true'
         uses: actions/upload-pages-artifact@v3
         with:
           path: site
 
-  # Publishing is off until the repo is public (GitHub Pages for private repos needs a paid plan).
-  # To turn it on: repo Settings > Pages > Source: GitHub Actions,
-  # then Settings > Secrets and variables > Actions > Variables > add DEPLOY_DOCS = true.
+  # Requires repo Settings > Pages > Source: GitHub Actions.
   deploy:
     needs: build
-    if: vars.DEPLOY_DOCS == 'true'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
