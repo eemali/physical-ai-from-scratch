@@ -1,4 +1,4 @@
-name: Docs site
+name: Tests and docs site
 
 on:
   push:
@@ -15,6 +15,18 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - name: Lint
+        run: uv run ruff check .
+      - name: Check formatting
+        run: uv run ruff format --check .
+      - name: Run tests
+        run: uv run pytest
+
   build:
     runs-on: ubuntu-latest
     steps:
@@ -29,7 +41,7 @@ jobs:
 
   # Requires repo Settings > Pages > Source: GitHub Actions.
   deploy:
-    needs: build
+    needs: [test, build]
     runs-on: ubuntu-latest
     environment:
       name: github-pages
