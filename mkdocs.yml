@@ -82,6 +82,7 @@ nav:
           - Probability: 01-classical-ml/notes/math/probability.md
           - Optimization: 01-classical-ml/notes/math/optimization.md
       - Linear regression: 01-classical-ml/notes/linear-regression.md
+      - Logistic regression: 01-classical-ml/notes/logistic-regression.md
   - Templates:
       - Paper summary: 00-templates/paper-summary.md
       - Concept note: 00-templates/concept-note.md

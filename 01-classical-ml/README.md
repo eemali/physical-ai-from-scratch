@@ -24,7 +24,7 @@ flowchart TB
 | [Linear algebra](notes/math/linear-algebra.md) | Eigen-decomposition, SVD, PCA, matrix calculus for gradients |
 | [Probability](notes/math/probability.md) | MLE vs MAP, Bayes' rule, Gaussians, KL divergence, entropy and cross-entropy |
 | [Optimization](notes/math/optimization.md) | Gradient descent, momentum, Adam, learning-rate schedules, convexity |
-| Supervised models | [Linear](notes/linear-regression.md) and logistic regression, L1/L2 regularization, SVM and kernels, decision trees, random forests, gradient boosting |
+| Supervised models | [Linear](notes/linear-regression.md) and [logistic](notes/logistic-regression.md) regression, L1/L2 regularization, SVM and kernels, decision trees, random forests, gradient boosting |
 | Evaluation | Bias-variance trade-off, cross-validation, precision/recall, ROC-AUC, calibration, class imbalance |
 | Unsupervised | k-means, Gaussian mixture models with EM, and their link to Kalman filtering |
 
@@ -39,7 +39,7 @@ Math refresher notes, written first:
 Implement from scratch in NumPy:
 
 - [x] Linear regression with gradient descent and the closed-form solution ([note](notes/linear-regression.md))
-- [ ] Logistic regression with L2 regularization
+- [x] Logistic regression with L2 regularization ([note](notes/logistic-regression.md))
 - [ ] PCA via SVD on a small image dataset
 - [ ] k-means
 - [ ] Decision tree classifier (Gini split)
@@ -72,6 +72,6 @@ Use scikit-learn or XGBoost (focus on understanding, not reimplementation):
 | --- | --- | --- |
 | [Linear regression](notes/linear-regression.md) | MSE on synthetic data (200 samples, 1 feature) | 0.262 with both methods; gradient descent within 0.1% of the closed form in 20 iterations |
 | [Optimizers](notes/math/optimization.md) | Steps to loss < 1e-6 on a quadratic with condition number 25 | Gradient descent 110, momentum 43, Adam 150 |
-| Logistic regression | Test accuracy | |
+| Logistic regression | Test accuracy, breast cancer data (143 test samples) | 95.1–95.8% for L2 from 0 to 0.1 (majority class: 62.9%); L1 keeps 4 of 30 features at 95.1% |
 | MLP on MNIST | Test accuracy | |
 | PCA | Variance explained by top 50 components | |

@@ -13,15 +13,11 @@ Every topic note ends with its own interview questions and answers. This page is
 | [Math refresher: probability](notes/math/probability.md#interview-questions) | Cross-entropy from maximum likelihood · MLE vs MAP and L2 · KL divergence and its asymmetry · forward vs reverse KL · Bayes' rule example · biased variance estimate · why log-likelihood |
 | [Math refresher: optimization](notes/math/optimization.md#interview-questions) | Learning-rate schedules · momentum and Adam vs gradient descent · stable learning rate and conditioning · mini-batch SGD and batch size · Adam with L2 vs AdamW · warmup · convexity and local minima |
 | [Linear regression](notes/linear-regression.md#interview-questions) | Closed-form derivation · closed form vs gradient descent · MSE as maximum likelihood · assumptions and what breaks |
+| [Logistic regression and regularization](notes/logistic-regression.md#interview-questions) | Why it is a linear classifier · why L1 is sparse and L2 isn't · gradient derivation · why not MSE · separable data · reading a coefficient · more than two classes |
 
 ## Waiting for their note
 
 These move into the note when it's written, and the note gets a row in the table above.
-
-**Logistic regression and regularization**
-
-- Why does L1 give sparse weights and L2 doesn't?
-- Why is logistic regression a linear classifier even though it uses a sigmoid?
 
 **Evaluation**
 
