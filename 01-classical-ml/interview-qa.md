@@ -10,17 +10,12 @@ Every topic note ends with its own interview questions and answers. This page is
 | Note | Questions |
 | --- | --- |
 | [Math refresher: linear algebra](notes/math/linear-algebra.md#interview-questions) | SVD vs eigen-decomposition · rank · condition number · symmetric matrices and PSD · gradient of wᵀAw · gradient of a linear layer |
+| [Math refresher: probability](notes/math/probability.md#interview-questions) | Cross-entropy from maximum likelihood · MLE vs MAP and L2 · KL divergence and its asymmetry · forward vs reverse KL · Bayes' rule example · biased variance estimate · why log-likelihood |
 | [Linear regression](notes/linear-regression.md#interview-questions) | Closed-form derivation · closed form vs gradient descent · MSE as maximum likelihood · assumptions and what breaks |
 
 ## Waiting for their note
 
 These move into the note when it's written, and the note gets a row in the table above.
-
-**Math refresher: probability**
-
-- Derive cross-entropy loss from maximum likelihood.
-- What is the difference between MLE and MAP, and how does L2 regularization relate to MAP?
-- What does KL divergence measure, and why is it not symmetric?
 
 **Math refresher: optimization**
 

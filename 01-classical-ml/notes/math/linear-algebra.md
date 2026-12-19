@@ -1,6 +1,6 @@
 # Math refresher: linear algebra
 
-**Phase:** 1 · **Related:** probability, optimization, [linear regression](../linear-regression.md)
+**Phase:** 1 · **Related:** [probability](probability.md), optimization, [linear regression](../linear-regression.md)
 
 > [!NOTE]
 > Linear algebra is the language of ML: data is a matrix, a model layer is a matrix, and training is calculus on matrices. Four ideas carry most of the weight: matrices as transformations, eigen-decomposition, the singular value decomposition (SVD), and matrix calculus for gradients.

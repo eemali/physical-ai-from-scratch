@@ -79,6 +79,7 @@ nav:
       - Interview questions: 01-classical-ml/interview-qa.md
       - Math refresher:
           - Linear algebra: 01-classical-ml/notes/math/linear-algebra.md
+          - Probability: 01-classical-ml/notes/math/probability.md
       - Linear regression: 01-classical-ml/notes/linear-regression.md
   - Templates:
       - Paper summary: 00-templates/paper-summary.md
