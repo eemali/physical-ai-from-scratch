@@ -53,7 +53,7 @@ These move into the note when it's written, and the note gets a row in the table
 
 ## Cross-topic questions
 
-<!-- Math rules for GitHub: inside answers, use $...$ inline and write a standalone equation on ONE line as $$...$$ (multi-line $$ and ```math blocks break here). Everywhere: never put a backslash before punctuation, because GitHub strips it; write \quad instead of \, or \; and \lbrace \rbrace instead of braces with backslashes. Don't glue inline math to a word or hyphen, and keep math out of <summary> titles. -->
+<!-- Math rules for GitHub: inside answers, use $...$ inline and write a standalone equation on ONE line as $$...$$ (multi-line $$ and ```math blocks break here). Everywhere: never put a backslash before punctuation, because GitHub strips it; write \quad instead of \, or \; and \lbrace \rbrace instead of braces with backslashes. Don't glue inline math to a word or hyphen, keep math out of <summary> titles, and write } _ with a space (not }_) for a subscript after a closing brace, or GitHub may read two of them as italics. -->
 
 <details markdown="1">
 <summary>Explain the bias-variance trade-off with an example.</summary>
@@ -76,9 +76,9 @@ For **tabular data**: rows of mixed numeric and categorical features, such as se
 <details markdown="1">
 <summary>How does a Kalman filter relate to Bayesian inference?</summary>
 
-A Kalman filter is exact recursive Bayesian inference for a linear system with Gaussian noise. The **predict** step pushes the previous posterior through the motion model, which gives the prior for the current state: a Gaussian with mean $\hat{\mathbf{x}}_{k \mid k-1}$ and covariance $\mathbf{P}_{k \mid k-1}$. The **update** step applies Bayes' rule with the measurement likelihood $\mathcal{N}(\mathbf{z}_k; \mathbf{H}\mathbf{x}_k, \mathbf{R})$. Because the prior and likelihood are Gaussian and the measurement is linear in the state, the posterior is Gaussian too, so the mean and covariance are all the filter needs to carry forward. The Kalman gain decides how far to move from the prediction towards the measurement:
+A Kalman filter is exact recursive Bayesian inference for a linear system with Gaussian noise. The **predict** step pushes the previous posterior through the motion model, which gives the prior for the current state: a Gaussian with mean $\hat{\mathbf{x}} _{k \mid k-1}$ and covariance $\mathbf{P} _{k \mid k-1}$. The **update** step applies Bayes' rule with the measurement likelihood $\mathcal{N}(\mathbf{z} _k; \mathbf{H}\mathbf{x} _k, \mathbf{R})$. Because the prior and likelihood are Gaussian and the measurement is linear in the state, the posterior is Gaussian too, so the mean and covariance are all the filter needs to carry forward. The Kalman gain decides how far to move from the prediction towards the measurement:
 
-$$\mathbf{K} = \mathbf{P}_{k \mid k-1}\mathbf{H}^\top \big(\mathbf{H}\mathbf{P}_{k \mid k-1}\mathbf{H}^\top + \mathbf{R}\big)^{-1}, \qquad \hat{\mathbf{x}}_{k \mid k} = \hat{\mathbf{x}}_{k \mid k-1} + \mathbf{K}\big(\mathbf{z}_k - \mathbf{H}\hat{\mathbf{x}}_{k \mid k-1}\big)$$
+$$\mathbf{K} = \mathbf{P} _{k \mid k-1}\mathbf{H}^\top \big(\mathbf{H}\mathbf{P} _{k \mid k-1}\mathbf{H}^\top + \mathbf{R}\big)^{-1}, \qquad \hat{\mathbf{x}} _{k \mid k} = \hat{\mathbf{x}} _{k \mid k-1} + \mathbf{K}\big(\mathbf{z} _k - \mathbf{H}\hat{\mathbf{x}} _{k \mid k-1}\big)$$
 
 In one dimension this is a precision-weighted average: the less noisy of prediction and measurement gets more weight. For Gaussians, the posterior mean is also the MAP estimate and the minimum mean-squared-error estimate, and the update is the same as regularized least squares with the prior acting as the regularizer, the same link as L2 regularization and a Gaussian prior. With nonlinear models the posterior stops being Gaussian, which is why the EKF and UKF approximate it and particle filters represent it with samples.
 
