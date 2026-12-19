@@ -1,62 +1,22 @@
-# Math refresher: optimization
+# Optimization
 
 **Phase:** 0 · **Code:** [`optimizers.py`](../code/optimizers.py) · **Related:** [linear algebra](linear-algebra.md), [probability](probability.md), [linear regression](../../01-classical-ml/notes/linear-regression.md)
 
 > [!NOTE]
-> Training is optimization: pick a loss, follow its gradient downhill. The learning rate, the shape of the loss surface (its curvature and conditioning), and how the optimizer remembers past gradients (momentum, Adam) decide whether training is fast, slow or unstable.
+> Training = minimizing a loss $f(\mathbf{w})$ over the weights $\mathbf{w}$ by following its gradient $\mathbf{g} = \nabla f(\mathbf{w})$ with learning rate $\eta$. The learning rate, the curvature of the loss and the optimizer's memory of past gradients decide whether training is fast, slow or unstable.
 
-## Intuition
+## Update rules
 
-Imagine walking downhill in fog: you can only feel the slope under your feet. Gradient descent takes a step down the steepest slope, scaled by the learning rate. Too small a step and you crawl; too large and you overshoot, bounce across the valley and can end up higher than you started.
+| Method | Update | What it does | Typical settings |
+| --- | --- | --- | --- |
+| Gradient descent | $\mathbf{w} _{t+1} = \mathbf{w} _t - \eta \mathbf{g} _t$ | Step against the gradient | $\eta$ below $2 / \lambda_{\max}$ |
+| Mini-batch SGD | Same, with $\mathbf{g}$ averaged over a batch $\mathcal{B}$ | Cheap, noisy, correct on average | Batch 32–4096 |
+| Momentum | $\mathbf{v} _{t+1} = \beta \mathbf{v} _t + \mathbf{g} _t$, then $\mathbf{w} _{t+1} = \mathbf{w} _t - \eta \mathbf{v} _{t+1}$ | Sums past gradients: oscillations cancel, consistent directions accumulate | $\beta = 0.9$ |
+| RMSProp | Divide each weight's step by $\sqrt{\text{running mean of } g^2}$ | Per-weight step size | Decay 0.9–0.99 |
+| Adam | Momentum + RMSProp + bias correction (below) | Every weight moves about $\eta$ per step | $\beta_1 = 0.9$, $\beta_2 = 0.999$, $\epsilon = 10^{-8}$ |
+| AdamW | Adam step, then $\mathbf{w} \leftarrow \mathbf{w} - \eta \gamma \mathbf{w}$ | Weight decay ($\gamma$) that is not rescaled by Adam | $\gamma$ from 0.01 to 0.1 |
 
-Most real loss surfaces are **long, narrow valleys**: steep across, nearly flat along. Gradient descent bounces between the steep walls while making slow progress along the floor. **Momentum** fixes this by remembering the direction you've been going, so the back-and-forth cancels out and the steady downhill direction builds up. **Adam** goes further and gives every parameter its own step size, based on how large its gradients have been.
-
-## Math
-
-### Convexity
-
-A function is convex if the straight line between any two points on its graph lies above the graph:
-
-$$
-f(\theta \mathbf{x} + (1 - \theta)\mathbf{y}) \leq \theta f(\mathbf{x}) + (1 - \theta) f(\mathbf{y}), \qquad \theta \in [0, 1]
-$$
-
-For a twice-differentiable function, that is the same as the Hessian $\nabla^2 f$ being positive semi-definite everywhere. On a convex function every local minimum is a global minimum, which is why linear and logistic regression are easy to train. Neural network losses are not convex, but in high dimensions most critical points are saddle points rather than bad local minima, and gradient methods with some noise escape them.
-
-### Gradient descent, and why conditioning matters
-
-$$
-\mathbf{w}_{t+1} = \mathbf{w}_t - \eta \nabla f(\mathbf{w}_t)
-$$
-
-Near a minimum, any smooth loss looks like a quadratic $f(\mathbf{w}) = \frac{1}{2} \mathbf{w}^\top \mathbf{A} \mathbf{w}$, whose gradient is $\mathbf{A}\mathbf{w}$. One step multiplies the weights by $(\mathbf{I} - \eta \mathbf{A})$, so along each eigenvector of $\mathbf{A}$ the error shrinks by a factor $(1 - \eta \lambda_i)$. That gives two rules:
-
-- **Stability:** every factor must have magnitude below 1, so the learning rate must satisfy $\eta < 2 / \lambda_{\max}$. The steepest direction sets the limit.
-- **Speed:** the flattest direction shrinks by only $(1 - \eta \lambda_{\min})$ per step. With the best learning rate, the error shrinks by about $\frac{\kappa - 1}{\kappa + 1}$ per step, where $\kappa = \lambda_{\max} / \lambda_{\min}$ is the condition number (see [linear algebra](linear-algebra.md)).
-
-A large condition number therefore means a small safe learning rate and slow progress along the flat directions. Standardizing features, normalization layers and adaptive optimizers all exist largely to fight this.
-
-### Stochastic and mini-batch gradient descent
-
-Computing the gradient over all $n$ samples is expensive. Mini-batch SGD estimates it from a random batch $\mathcal{B}$:
-
-$$
-\mathbf{g}_{\mathcal{B}} = \frac{1}{\lvert \mathcal{B} \rvert} \sum_{i \in \mathcal{B}} \nabla \ell_i(\mathbf{w})
-$$
-
-The estimate is unbiased, and its variance falls as $1 / \lvert \mathcal{B} \rvert$. The noise is not only a cost: it helps escape saddle points and tends to favour flat minima, which generalize better. A common heuristic when changing batch size is to scale the learning rate in proportion (the linear scaling rule), usually together with warmup.
-
-### Momentum
-
-$$
-\mathbf{v}_{t+1} = \beta \mathbf{v}_t + \nabla f(\mathbf{w}_t), \qquad \mathbf{w}_{t+1} = \mathbf{w}_t - \eta \mathbf{v}_{t+1}
-$$
-
-The velocity $\mathbf{v}$ is an exponentially weighted sum of past gradients. Gradient components that keep the same sign (along the valley) add up, giving an effective step of up to $\eta / (1 - \beta)$. Components that flip sign (across the valley) cancel. Typical $\beta$ is 0.9.
-
-### RMSProp and Adam
-
-RMSProp divides each parameter's step by a running root-mean-square of its gradient, so parameters with large gradients take smaller steps and vice versa. Adam combines that with momentum and corrects both running averages for starting at zero:
+**Adam in full** (all operations per weight):
 
 $$
 \mathbf{m}_t = \beta_1 \mathbf{m}_{t-1} + (1 - \beta_1)\mathbf{g}_t, \qquad \mathbf{s}_t = \beta_2 \mathbf{s}_{t-1} + (1 - \beta_2)\mathbf{g}_t^2
@@ -66,27 +26,82 @@ $$
 \hat{\mathbf{m}}_t = \frac{\mathbf{m}_t}{1 - \beta_1^t}, \qquad \hat{\mathbf{s}}_t = \frac{\mathbf{s}_t}{1 - \beta_2^t}, \qquad \mathbf{w}_t = \mathbf{w}_{t-1} - \eta \frac{\hat{\mathbf{m}}_t}{\sqrt{\hat{\mathbf{s}}_t} + \epsilon}
 $$
 
-The defaults are $\beta_1 = 0.9$, $\beta_2 = 0.999$ and $\epsilon = 10^{-8}$. Because the update is a ratio, its size is roughly $\eta$ in every coordinate regardless of the gradient's scale. That makes Adam robust to badly scaled parameters and noisy gradients, which is why it is the default for deep networks.
+- The bias correction compensates for $\mathbf{m}$ and $\mathbf{s}$ starting at zero.
 
-**AdamW.** Adding an L2 penalty to the loss doesn't work as intended with Adam, because the penalty's gradient gets divided by $\sqrt{\hat{\mathbf{s}}_t}$ too, so heavily updated weights are barely regularized. AdamW applies weight decay directly to the weights instead: $\mathbf{w} \leftarrow \mathbf{w} - \eta \lambda \mathbf{w}$, separate from the adaptive step. It is the standard optimizer for Transformers and VLAs.
+<details markdown="1">
+<summary>Derivation of the bias correction (often asked)</summary>
 
-### Learning-rate schedules
+1. Unrolling the average from $\mathbf{m}_0 = \mathbf{0}$ gives $\mathbf{m}_t = (1 - \beta_1) \sum_{k=1}^{t} \beta_1^{t-k} \mathbf{g}_k$.
+2. If the gradient were constant, $\mathbf{g}_k = \mathbf{g}$, the weights sum to $1 - \beta_1^t$, so $\mathbf{m}_t = (1 - \beta_1^t)\mathbf{g}$: too small in early steps.
+3. Dividing by $1 - \beta_1^t$ removes this factor. For example, at $t = 1$ with $\beta_1 = 0.9$, $\mathbf{m}_1 = 0.1\mathbf{g}$ and $\hat{\mathbf{m}}_1 = \mathbf{g}$. The same applies to $\mathbf{s}_t$ with $\beta_2$.
 
-A fixed learning rate is a compromise: large enough to make early progress, small enough to settle at the end. Schedules change it over training:
+</details>
+- Example: first gradient $(-4, 50)$ → Adam's first step with $\eta = 0.1$ is $(+0.1, -0.1)$. Gradient descent would move the second weight 12.5 times further.
 
-- **Step decay:** divide by 10 at fixed epochs (common for CNNs).
-- **Cosine decay:** smoothly from $\eta_{\max}$ to $\eta_{\min}$ over $T$ steps.
-- **Linear warmup:** start small and ramp up to $\eta_{\max}$ over the first few hundred or thousand steps, then decay.
+## Key results
 
-Warmup followed by cosine decay is the standard recipe for Transformers:
+### Learning rate limit and conditioning
+
+Near a minimum, every smooth loss is approximately a quadratic with Hessian $\mathbf{A}$. Its eigenvalues range from $\lambda_{\min}$ (flattest direction) to $\lambda_{\max}$ (steepest direction), and $\kappa = \lambda_{\max} / \lambda_{\min}$ is the condition number.
+
+> [!IMPORTANT]
+> - **Stable only if** $\eta < 2 / \lambda_{\max}$: the steepest direction sets the limit.
+> - **Speed** is set by the flattest direction, which improves by only a factor $1 - \eta \lambda_{\min}$ per step.
+> - Large $\kappa$ → small safe $\eta$ → slow training. Standardization, normalization layers and Adam reduce the effect.
+
+<details markdown="1">
+<summary>Derivation of the learning rate limit (often asked)</summary>
+
+1. For $f(\mathbf{w}) = \frac{1}{2}\mathbf{w}^\top \mathbf{A} \mathbf{w}$ the gradient is $\mathbf{A}\mathbf{w}$, so one step gives $\mathbf{w} _{t+1} = (\mathbf{I} - \eta \mathbf{A})\mathbf{w} _t$.
+2. Along each eigenvector of $\mathbf{A}$, this multiplies the error by $1 - \eta \lambda_i$, independently of the other directions.
+3. The error shrinks only if every factor lies between −1 and 1. The steepest direction reaches −1 first, which gives $\eta < 2 / \lambda_{\max}$.
+
+</details>
+
+Example with $\mathbf{A} = \text{diag}(1, 25)$, so $\kappa = 25$ and the limit is 0.08:
+
+| $\eta$ | Flat factor $1 - \eta$ | Steep factor $1 - 25\eta$ | Result |
+| --- | --- | --- | --- |
+| 0.07 | 0.93 | −0.75 | Converges with a zig-zag |
+| 0.08 | 0.92 | −1.00 | At the limit |
+| 0.10 | 0.90 | −1.50 | Diverges |
+
+### Convexity
+
+- Definition: the line segment between any two points of the graph never lies below the graph; equivalently, the Hessian is positive semi-definite everywhere.
+- Convex → every local minimum is global. Linear and logistic regression are convex.
+- Not convex: $w^4 - w^2$ (minima at $w \approx \pm 0.71$), and every neural network.
+- In high dimensions, the usual obstacle is a **saddle point** (curving up in some directions, down in others), not a poor local minimum. Gradient noise and momentum help to pass it.
+
+### Mini-batch noise
 
 $$
-\eta_t = \eta_{\min} + \frac{1}{2}(\eta_{\max} - \eta_{\min})\left(1 + \cos\left(\pi \frac{t - t_{\text{warmup}}}{T - t_{\text{warmup}}}\right)\right)
+\mathbf{g}_{\mathcal{B}} = \frac{1}{\lvert \mathcal{B} \rvert} \sum_{i \in \mathcal{B}} \nabla \ell_i(\mathbf{w})
 $$
+
+- Unbiased: equal to the full gradient on average.
+- Variance $\propto 1 / \lvert \mathcal{B} \rvert$: batch 128 has a quarter of the variance of batch 32.
+- Noise helps to escape saddle points and favours flat minima, which generalize better.
+- **Linear scaling rule:** multiply the batch size by $k$ → multiply $\eta$ by about $k$, with warmup.
+
+### Momentum and Adam in one line each
+
+- **Momentum:** a constant gradient gives steps up to $1 / (1 - \beta)$ times larger, which is 10 times for $\beta = 0.9$.
+- **Adam:** the step is a ratio of average gradient to gradient size, so its size is about $\eta$ for every weight, whatever the gradient scale.
+- **AdamW vs Adam + L2:** with Adam, the L2 gradient $\gamma \mathbf{w}$ is divided by $\sqrt{\hat{\mathbf{s}}_t}$, so weights with large gradients are barely regularized. AdamW shrinks all weights equally.
+
+## Learning-rate schedules
+
+| Schedule | Rule | Typical use |
+| --- | --- | --- |
+| Constant | $\eta_t = \eta$ | Small experiments |
+| Step decay | Divide by 10 at fixed epochs | CNNs |
+| Linear warmup | Rise from near 0 to $\eta_{\max}$ over the first steps | Transformers, large batches |
+| Cosine decay | Half a cosine wave from $\eta_{\max}$ down to $\eta_{\min}$ | Transformers, fine-tuning |
+
+Standard recipe for Transformers: linear warmup over the first few hundred or thousand steps, then cosine decay to near zero.
 
 ## Diagram
-
-How each optimizer turns gradients into a step:
 
 ```mermaid
 flowchart LR
@@ -98,52 +113,52 @@ flowchart LR
     A2 --> AS
 ```
 
-## Code
+## Experiment
 
-Implemented in [`optimizers.py`](../code/optimizers.py), with tests in [`test_optimizers.py`](../code/test_optimizers.py):
+Code: [`optimizers.py`](../code/optimizers.py) and [`test_optimizers.py`](../code/test_optimizers.py). Run `uv run python 00-math/code/optimizers.py` (add `--save` to rewrite the figure) and `uv run pytest 00-math`.
 
-```bash
-uv run python 00-math/code/optimizers.py          # add --save to rewrite the figure below
-uv run pytest 00-math
-```
+Quadratic with $\mathbf{A} = \text{diag}(1, 25)$, start $(-4, 2)$, stability limit 0.08:
 
-The test problem is $f(\mathbf{w}) = \frac{1}{2} \mathbf{w}^\top \mathbf{A} \mathbf{w}$ with $\mathbf{A} = \text{diag}(1, 25)$: a narrow valley with condition number 25, starting from $(-4, 2)$. The stability limit for gradient descent is $2 / \lambda_{\max} = 0.08$.
-
-| Run | Steps until loss < 1e-6 |
+| Optimizer and settings | Steps until the loss is below $10^{-6}$ |
 | --- | --- |
-| Gradient descent, learning rate 0.07 | 110 |
-| Momentum, learning rate 0.07, β = 0.5 | 43 |
-| Adam, learning rate 0.1 | 150 (first crossing; it keeps oscillating near the minimum) |
-| Gradient descent, learning rate 0.079 | 351 (just inside the limit: it bounces for a long time) |
-| Gradient descent, learning rate 0.081 | never: diverges, loss 2.6e+12 after 500 steps |
+| Gradient descent, $\eta = 0.07$ | 110 |
+| Momentum, $\eta = 0.07$, $\beta = 0.5$ | 43 |
+| Adam, $\eta = 0.1$ | 150, then oscillates near the minimum for a while |
+| Gradient descent, $\eta = 0.079$ (just below the limit) | 351 |
+| Gradient descent, $\eta = 0.081$ (just above the limit) | Never: loss $2.6 \times 10^{12}$ after 500 steps |
 
 ![Optimizer paths on the loss contours and loss per iteration](../assets/optimizers-quadratic.png)
 
-What the figure shows:
+- Gradient descent zig-zags in the steep direction.
+- Momentum removes most of the zig-zag: about 2.5 times faster.
+- Adam first moves along the diagonal (equal steps) and oscillates near the minimum, because its steps do not shrink with the gradient. On large, noisy, badly scaled networks the same behaviour makes it robust.
 
-- **Gradient descent** zig-zags across the steep direction while creeping along the flat one.
-- **Momentum**, with the same learning rate, cancels most of the zig-zag and is about 2.5 times faster.
-- **Adam** isn't the fastest here. Its first steps are the same size in both coordinates, so it walks straight down the diagonal, and near the minimum it oscillates because its step size doesn't shrink with the gradient. On a clean, small quadratic that's a weakness; on a deep network with noisy gradients and parameters of very different scales, the same property is what makes it robust. A decaying learning rate fixes the oscillation.
+## Which optimizer to use
+
+| Situation | Choice |
+| --- | --- |
+| Transformers, vision-language models, VLAs | AdamW with warmup and cosine decay |
+| CNNs trained from scratch | SGD with momentum 0.9 and step or cosine decay, or AdamW |
+| Fine-tuning a pretrained model | AdamW with a small $\eta$ and short warmup |
+| Small convex problems | Plain gradient descent or a second-order method |
 
 ## Where it is used
 
-- **Every training run from Phase 2 onwards** uses SGD with momentum (common for CNNs) or AdamW (the default for Transformers, VLMs and VLAs).
-- **Warmup plus cosine decay** is the standard schedule for Transformers (Phase 3) and for fine-tuning VLMs and VLAs (Phases 4 and 7).
-- **Conditioning** explains why batch normalization and layer normalization help (Phase 2–3): they make the loss surface rounder.
-- **Policy optimization** (Phase 6): PPO is gradient ascent on a clipped objective, usually with Adam.
-- **Quantization-aware training** (Phase 8) fine-tunes with a small learning rate around an already good minimum.
+- **Phase 2 onwards:** every training run uses SGD with momentum or AdamW.
+- **Phases 3, 4 and 7:** warmup with cosine decay for Transformers and fine-tuning.
+- **Phases 2–3:** normalization layers help because they improve conditioning.
+- **Phase 6:** PPO is trained by gradient ascent, usually with Adam.
 
-## Common pitfalls
+## Pitfalls
 
-> [!WARNING]
-> If the loss rises or becomes `NaN` in the first few hundred steps, lower the learning rate or add warmup before changing anything else. A learning rate above the stability limit diverges no matter how good the rest of the setup is.
-
-- **Not plotting the loss.** Every run should log a loss curve; most optimizer problems are visible in it at a glance.
-- **Unscaled inputs.** Features on very different scales create a high condition number, so gradient descent needs a tiny learning rate. Standardize inputs first.
-- **L2 penalty with Adam instead of AdamW.** The regularization is weakened unpredictably. Use decoupled weight decay.
-- **Forgetting to zero gradients** in PyTorch. Gradients accumulate by default, so each step would use the sum of all previous gradients.
-- **Changing batch size without changing the learning rate.** A larger batch has less noise and usually tolerates, and needs, a larger learning rate.
-- **Judging an optimizer on one problem.** As the figure shows, the ranking depends on the problem; Adam's strengths show up on large, noisy, badly scaled models.
+| Symptom | Likely cause | Fix |
+| --- | --- | --- |
+| Loss rises or becomes `NaN` early | Learning rate above the stability limit | Lower $\eta$ or add warmup |
+| Very slow progress | Unscaled inputs, large $\kappa$ | Standardize inputs, use Adam or normalization |
+| Regularization has little effect | L2 penalty used with Adam | Use AdamW |
+| Each step grows larger | Gradients not reset in PyTorch | Call `optimizer.zero_grad()` every step |
+| Unstable after increasing the batch size | Learning rate not adjusted | Scale $\eta$ with the batch size, add warmup |
+| Loss stalls near the end | Learning rate too high to settle | Decay the learning rate |
 
 ## Interview questions
 
@@ -152,55 +167,80 @@ What the figure shows:
 <details markdown="1">
 <summary>Why does gradient descent need a learning rate schedule? What goes wrong if the rate is too high or too low?</summary>
 
-Too high, and steps overshoot the minimum along the steepest direction: above $2 / \lambda_{\max}$ the loss diverges, and just below it the weights bounce for a long time. Too low, and progress along flat directions is painfully slow, and SGD can get stuck near saddle points. A schedule gets the best of both: a large rate early to make fast progress and explore, and a small rate late to settle into the minimum instead of bouncing around it, since mini-batch noise keeps the weights moving unless the step shrinks. Warmup at the start protects against unstable early updates.
+**A large rate early gives fast progress; a small rate late lets training settle into the minimum.**
+
+- Too high: steps overshoot in the steepest direction; above $2 / \lambda_{\max}$ the loss diverges.
+- Too low: progress in flat directions is very slow.
+- Mini-batch noise keeps the weights moving near the minimum unless $\eta$ decreases. Warmup prevents unstable early updates.
 
 </details>
 
 <details markdown="1">
 <summary>How do momentum and Adam improve on plain gradient descent?</summary>
 
-Momentum keeps a running sum of past gradients. In a narrow valley, the components across the valley flip sign and cancel, while the component along the floor keeps its sign and builds up, so the path stops zig-zagging. On the quadratic in this note, momentum reached the target in 43 steps against 110 for gradient descent at the same learning rate. Adam adds a per-parameter step size: it divides by a running root-mean-square of each parameter's gradient, so every parameter moves by roughly the learning rate regardless of its gradient scale. That makes it robust to badly scaled parameters and noisy gradients, which matters most for large networks.
+**Momentum reduces zig-zagging; Adam gives each weight a step size suited to its gradients.**
+
+- Momentum sums past gradients: oscillating components cancel and consistent ones accumulate. In this note's experiment it needed 43 steps instead of 110.
+- Adam divides each weight's average gradient by its typical gradient size, so every weight moves by about $\eta$. This makes it robust to badly scaled parameters and noisy gradients.
 
 </details>
 
 <details markdown="1">
 <summary>What is the largest stable learning rate for gradient descent on a quadratic, and why does ill-conditioning slow training?</summary>
 
-For a quadratic with Hessian $\mathbf{A}$, each step multiplies the error along eigenvector $i$ by $(1 - \eta \lambda_i)$. Stability needs every factor below 1 in magnitude, so $\eta < 2 / \lambda_{\max}$. But the flattest direction then shrinks by only $(1 - \eta \lambda_{\min})$ per step, so the number of steps grows with the condition number $\kappa = \lambda_{\max} / \lambda_{\min}$. The steep direction limits the step size and the flat direction sets the speed. In this note's example, $\lambda_{\max} = 25$ gives a limit of 0.08: a learning rate of 0.079 still converges and 0.081 diverges.
+**The limit is $2 / \lambda_{\max}$; with a large condition number, the flattest direction then improves very slowly.**
+
+- Each step multiplies the error along eigenvector $i$ by $1 - \eta \lambda_i$, which must lie between −1 and 1.
+- Below the limit, the factor for the flattest direction is close to 1, so the number of steps grows with $\kappa$.
+- Example: $\lambda_{\max} = 25$ gives a limit of 0.08; 0.079 converges and 0.081 diverges.
 
 </details>
 
 <details markdown="1">
 <summary>Why does mini-batch SGD work, and how does the batch size affect the learning rate?</summary>
 
-The mini-batch gradient is an unbiased estimate of the full gradient, so on average it points the right way, at a fraction of the cost. Its noise has variance proportional to one over the batch size. Some noise is useful: it helps escape saddle points and sharp minima. With a larger batch the estimate is less noisy, so a larger learning rate is usually safe; a common heuristic scales the learning rate in proportion to the batch size, combined with warmup. Beyond some batch size, the gains stop and generalization can suffer.
+**The batch gradient is correct on average, and a larger batch reduces its noise, which usually allows a larger learning rate.**
+
+- The expected batch gradient equals the full gradient, at a much lower cost per step.
+- Variance is inversely proportional to the batch size; some noise helps to escape saddle points.
+- Heuristic: scale $\eta$ with the batch size and add warmup, until larger batches stop helping.
 
 </details>
 
 <details markdown="1">
 <summary>What is the difference between Adam with L2 regularization and AdamW?</summary>
 
-With L2 in the loss, the penalty's gradient $\lambda \mathbf{w}$ goes through Adam's adaptive scaling like any other gradient, so it is divided by the running root-mean-square of the gradient. Weights with large, frequent gradients therefore get much less regularization than intended. AdamW decouples the two: it takes the adaptive step on the loss gradient only, and separately shrinks every weight by $\eta \lambda \mathbf{w}$. Regularization then works uniformly, which generalizes better, and AdamW became the standard for training Transformers.
+**Adam rescales the L2 gradient and weakens it; AdamW applies weight decay directly.**
+
+- With L2, the gradient $\gamma \mathbf{w}$ is divided by the root of the running average of squared gradients, so weights with large gradients are barely regularized.
+- AdamW takes the Adam step with the loss gradient only, then multiplies every weight by $1 - \eta \gamma$.
 
 </details>
 
 <details markdown="1">
 <summary>Why do Transformers use learning-rate warmup?</summary>
 
-At the start of training, Adam's second-moment estimates are based on very few gradients and are unreliable, and the network is in a poorly conditioned region, so full-size steps can blow up the loss or push layers into saturated, hard-to-recover states. Warmup increases the learning rate linearly from near zero over the first few hundred or thousand steps, giving those statistics time to settle. It is usually followed by cosine or linear decay.
+**Warmup prevents large, unreliable updates before the optimizer's statistics have stabilized.**
+
+- Early on, Adam's averages rest on very few gradients and the network is poorly conditioned, so full-size steps can make the loss diverge.
+- Warmup raises $\eta$ linearly from near zero over the first steps, followed by cosine or linear decay.
 
 </details>
 
 <details markdown="1">
 <summary>Is training a neural network a convex problem? Should we worry about local minima?</summary>
 
-No, the loss of a network with hidden layers is not convex: permuting hidden units alone gives many equivalent minima. In practice, bad local minima are rarely the problem in high dimensions. Most critical points are saddle points, where the loss curves up in some directions and down in others, and gradient noise plus momentum escape them. Real difficulties are more often poor conditioning, flat plateaus, and exploding or vanishing gradients, which careful initialization, normalization and learning-rate schedules address.
+**No, the loss is not convex, but poor local minima are rarely the main difficulty.**
+
+- Swapping two hidden units gives different weights with the same loss, so there are many separate minima.
+- Most points with zero gradient in high dimensions are saddle points, which noise and momentum help to pass.
+- The usual difficulties are poor conditioning, flat regions and exploding or vanishing gradients.
 
 </details>
 
 ## References
 
-- *Deep Learning* (Goodfellow, Bengio, Courville), chapter 8: optimization for training deep models
+- *Deep Learning* (Goodfellow, Bengio, Courville), chapter 8
 - [Kingma and Ba, *Adam: A Method for Stochastic Optimization*](https://arxiv.org/abs/1412.6980) (2014)
 - [Loshchilov and Hutter, *Decoupled Weight Decay Regularization*](https://arxiv.org/abs/1711.05101) (AdamW, 2017)
-- [Goh, *Why Momentum Really Works*](https://distill.pub/2017/momentum/) (Distill, 2017): interactive explanation of momentum on quadratics
+- [Goh, *Why Momentum Really Works*](https://distill.pub/2017/momentum/) (Distill, 2017)
