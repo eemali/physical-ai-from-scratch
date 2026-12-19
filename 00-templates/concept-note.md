@@ -48,7 +48,7 @@ def concept(x: np.ndarray) -> np.ndarray:
 
 ## Interview questions
 
-<!-- Math rules for GitHub: inside answers, use $...$ inline and write a standalone equation on ONE line as $$...$$ (multi-line $$ and ```math blocks break here). Everywhere: never put a backslash before punctuation, because GitHub strips it; write \quad instead of \, or \; and \lbrace \rbrace instead of braces with backslashes. Don't glue inline math to a word or hyphen, and keep math out of <summary> titles. -->
+<!-- Math rules for GitHub: inside answers, use $...$ inline and write a standalone equation on ONE line as $$...$$ (multi-line $$ and ```math blocks break here). Everywhere: never put a backslash before punctuation, because GitHub strips it; write \quad instead of \, or \; and \lbrace \rbrace instead of braces with backslashes. Don't glue inline math to a word or hyphen, and keep math out of <summary> titles. Mermaid labels are plain text on GitHub: no $$ math, no underscores and no combining accents (write "m, bias-corrected", not m̂); use Unicode such as η, ᵀ, ², √. -->
 
 <details markdown="1">
 <summary>Question 1</summary>
