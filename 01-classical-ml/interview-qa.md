@@ -58,20 +58,28 @@ These move into the note when it's written, and the note gets a row in the table
 <details markdown="1">
 <summary>Explain the bias-variance trade-off with an example.</summary>
 
-_Answer to be written._
+For squared error, the expected error of a model on a new point splits into three parts:
+
+$$\mathbb{E}\big[(y - \hat{f}(\mathbf{x}))^2\big] = \text{Bias}\big[\hat{f}(\mathbf{x})\big]^2 + \text{Var}\big[\hat{f}(\mathbf{x})\big] + \sigma^2$$
+
+Bias is how far the average prediction, over many training sets, is from the truth. Variance is how much the prediction changes from one training set to another. $\sigma^2$ is the noise no model can remove. Example: fit polynomials to 20 noisy samples of a sine wave. A straight line misses the curve on every training set (high bias). A degree-15 polynomial passes through every point but swings wildly between them and changes completely with new samples (high variance). A degree around 3 to 5 has the lowest test error. Regularization moves along the same trade-off: a larger L2 penalty adds bias and removes variance. More data lowers variance without adding bias. Very large neural networks can generalize well despite fitting the training data exactly ("double descent"), so in deep learning the trade-off is controlled more by data, regularization and training than by parameter count alone.
 
 </details>
 
 <details markdown="1">
 <summary>When would you choose gradient boosting over a neural network?</summary>
 
-_Answer to be written._
+For **tabular data**: rows of mixed numeric and categorical features, such as sensor logs, fleet statistics or test-bench measurements. On this kind of data, gradient-boosted trees (XGBoost, LightGBM, CatBoost) usually match or beat neural networks while training in minutes on a CPU with little tuning. They also handle missing values and unscaled features natively, and are easier to explain with feature importances or SHAP values. Choose a neural network when the input is **unstructured** (images, audio, text, point clouds), when there is enough data to learn features rather than hand-craft them, when you want to reuse a pretrained model, or when the model must be trained end to end with other differentiable parts, as in a perception stack or a robot policy. A good habit is to train a boosted-tree baseline first on any tabular problem: a neural network has to beat it to justify its cost.
 
 </details>
 
 <details markdown="1">
 <summary>How does a Kalman filter relate to Bayesian inference?</summary>
 
-_Answer to be written._
+A Kalman filter is exact recursive Bayesian inference for a linear system with Gaussian noise. The **predict** step pushes the previous posterior through the motion model, which gives the prior for the current state: a Gaussian with mean $\hat{\mathbf{x}}_{k \mid k-1}$ and covariance $\mathbf{P}_{k \mid k-1}$. The **update** step applies Bayes' rule with the measurement likelihood $\mathcal{N}(\mathbf{z}_k; \mathbf{H}\mathbf{x}_k, \mathbf{R})$. Because the prior and likelihood are Gaussian and the measurement is linear in the state, the posterior is Gaussian too, so the mean and covariance are all the filter needs to carry forward. The Kalman gain decides how far to move from the prediction towards the measurement:
+
+$$\mathbf{K} = \mathbf{P}_{k \mid k-1}\mathbf{H}^\top \big(\mathbf{H}\mathbf{P}_{k \mid k-1}\mathbf{H}^\top + \mathbf{R}\big)^{-1}, \qquad \hat{\mathbf{x}}_{k \mid k} = \hat{\mathbf{x}}_{k \mid k-1} + \mathbf{K}\big(\mathbf{z}_k - \mathbf{H}\hat{\mathbf{x}}_{k \mid k-1}\big)$$
+
+In one dimension this is a precision-weighted average: the less noisy of prediction and measurement gets more weight. For Gaussians, the posterior mean is also the MAP estimate and the minimum mean-squared-error estimate, and the update is the same as regularized least squares with the prior acting as the regularizer, the same link as L2 regularization and a Gaussian prior. With nonlinear models the posterior stops being Gaussian, which is why the EKF and UKF approximate it and particle filters represent it with samples.
 
 </details>
