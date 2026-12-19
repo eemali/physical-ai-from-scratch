@@ -1,0 +1,76 @@
+# Paper title
+
+| | |
+| --- | --- |
+| **Authors** | |
+| **Year / venue** | |
+| **Link** | [arXiv](https://arxiv.org/abs/XXXX.XXXXX) |
+| **Code** | |
+| **Date read** | YYYY-MM-DD |
+| **Phase** | N |
+
+## One-line summary
+
+What the paper does, in one sentence.
+
+## Problem
+
+What gap or limitation does this paper address? Why did earlier approaches fall short?
+
+## Key idea
+
+The core insight in 2 to 3 sentences.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    I[Inputs] --> E[Encoder] --> M[Core model] --> O[Outputs]
+```
+
+Explain each block: inputs, tensor shapes, what is frozen vs trained.
+
+## Objective
+
+$$
+\mathcal{L} = \dots
+$$
+
+What each term means and why it is there.
+
+## Training and data
+
+- Data:
+- Compute:
+- Key hyperparameters:
+
+## Results
+
+| Benchmark | This paper | Previous best |
+| --- | --- | --- |
+| | | |
+
+## Limitations
+
+- 
+
+## How it connects
+
+- Builds on:
+- Led to:
+
+## Interview questions
+
+<details>
+<summary>Question 1</summary>
+
+Answer.
+
+</details>
+
+<details>
+<summary>Question 2</summary>
+
+Answer.
+
+</details>

@@ -1,0 +1,58 @@
+# Physical AI from Scratch
+
+> From classical ML to vision-language-action models: from-scratch PyTorch implementations, paper notes, and edge deployment on the path to Physical AI.
+
+This repo is my structured path from machine-learning fundamentals to robot foundation models. Every core model is implemented from scratch, every key paper is summarized in a fixed format, and the path ends with a vision-language-action (VLA) model deployed on edge hardware.
+
+## The path
+
+```mermaid
+flowchart LR
+    subgraph F[Foundations]
+        P1[1. Classical ML] --> P2[2. CNNs] --> P3[3. Transformers]
+    end
+    subgraph G[Language and generative models]
+        P4[4. LLMs and VLMs] --> P5[5. Generative models]
+    end
+    subgraph R[Robot learning]
+        P6[6. RL and imitation] --> P7[7. VLAs and world models] --> P8[8. Edge deployment]
+    end
+    P3 --> P4
+    P5 --> P6
+```
+
+## Progress
+
+| Phase | Focus | Key builds | Status |
+| --- | --- | --- | --- |
+| 1. Classical ML | Math refresh, regression, trees, SVM, evaluation | NumPy logistic regression, MLP with backprop, PCA, k-means, decision tree | Not started |
+| 2. CNNs | Training mechanics, ResNet, detection, segmentation, self-supervised vision | ResNet-18, U-Net, DINOv2 linear probe | Not started |
+| 3. Transformers | Attention, positional encoding, efficiency, ViT | GPT from scratch, ViT, KV cache | Not started |
+| 4. LLMs and VLMs | Scaling, fine-tuning, DPO, CLIP, VLM architectures, distributed training | LoRA fine-tune of a small VLM | Not started |
+| 5. Generative models | VAE, diffusion, flow matching | VAE, DDPM, flow matching on MNIST | Not started |
+| 6. RL and imitation | PPO, SAC, behaviour cloning, ACT, Diffusion Policy | PPO, ACT vs Diffusion Policy in LeRobot | Not started |
+| 7. VLAs and world models | RT-2, OpenVLA, π0, GR00T, world-action models | Fine-tuned VLA in simulation | Not started |
+| 8. Edge deployment | TensorRT, quantization, ROS 2, real-time inference | VLA on Jetson Orin, latency vs success | Not started |
+
+## How notes are written
+
+Every note follows a template in [`00-templates/`](00-templates/):
+
+- [`paper-summary.md`](00-templates/paper-summary.md): one per paper, with problem, key idea, architecture, objective, results and limitations
+- [`concept-note.md`](00-templates/concept-note.md): one per concept, with intuition, math, a diagram, code and interview questions
+
+Diagrams use [Mermaid](https://mermaid.js.org/), which GitHub renders directly. Equations use LaTeX.
+
+## Repo layout
+
+Each phase gets its own folder as I reach it:
+
+```
+NN-phase-name/
+├── README.md         # goals, build list, results
+├── interview-qa.md   # questions I must answer cold
+├── notes/            # concept notes
+├── papers/           # paper summaries
+├── code/             # from-scratch implementations
+└── assets/           # diagrams and figures
+```
