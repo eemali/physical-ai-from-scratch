@@ -13,9 +13,20 @@ dependencies = [
 [dependency-groups]
 dev = [
     "pytest>=9.2.0",
+    "ruff>=0.17.8",
 ]
 docs = [
     "mkdocs-material",
     "mkdocs-same-dir",
     "markdown-callouts",
 ]
+
+[tool.ruff]
+include = ["**/*.py"]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["01-classical-ml"]

@@ -73,15 +73,16 @@ def fit_gradient_descent(
 ) -> tuple[np.ndarray, list[float]]:
     """Fit w by batch gradient descent, starting from zeros.
 
-    Returns the final weights and the loss recorded at every iteration.
+    Returns the final weights and the loss history: losses[i] is the loss after
+    i steps, so it has n_iters + 1 entries and losses[-1] is the final loss.
     The loss is convex, so with a small enough learning rate this reaches the
     same answer as the closed form.
     """
     w = np.zeros(X.shape[1] + 1)
-    losses = []
+    losses = [mse_loss(X, y, w)]
     for _ in range(n_iters):
-        losses.append(mse_loss(X, y, w))
         w = w - lr * mse_gradient(X, y, w)
+        losses.append(mse_loss(X, y, w))
     return w, losses
 
 

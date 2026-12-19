@@ -3,11 +3,10 @@
 Each test checks one function, against scikit-learn or a numerical gradient.
 """
 
+import linear_regression as lr
 import numpy as np
 import pytest
 from sklearn.linear_model import LinearRegression
-
-import linear_regression as lr
 
 
 @pytest.fixture
@@ -62,4 +61,6 @@ def test_gradient_descent_converges_to_sklearn(data):
     X, y = data
     w, losses = lr.fit_gradient_descent(X, y, lr=0.05, n_iters=3000)
     assert np.allclose(w, sklearn_weights(X, y), atol=1e-3)
+    assert len(losses) == 3001
+    assert losses[-1] == pytest.approx(lr.mse_loss(X, y, w))
     assert losses[-1] < losses[0]
