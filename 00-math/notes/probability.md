@@ -1,6 +1,6 @@
 # Math refresher: probability
 
-**Phase:** 1 · **Related:** [linear algebra](linear-algebra.md), [optimization](optimization.md), [linear regression](../linear-regression.md)
+**Phase:** 0 · **Related:** [linear algebra](linear-algebra.md), [optimization](optimization.md), [linear regression](../../01-classical-ml/notes/linear-regression.md)
 
 > [!NOTE]
 > Most loss functions in machine learning can be derived from a probabilistic model. Mean squared error corresponds to assuming Gaussian noise, cross-entropy is the negative log-likelihood of a categorical model, and regularization corresponds to a prior distribution on the weights. Bayes' rule, maximum likelihood estimation, and the related quantities entropy, cross-entropy and KL divergence connect these ideas.

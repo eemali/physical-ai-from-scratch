@@ -9,9 +9,9 @@ Every topic note ends with its own interview questions and answers. This page is
 
 | Note | Questions |
 | --- | --- |
-| [Math refresher: linear algebra](notes/math/linear-algebra.md#interview-questions) | SVD vs eigen-decomposition · rank · condition number · symmetric matrices and PSD · gradient of wᵀAw · gradient of a linear layer |
-| [Math refresher: probability](notes/math/probability.md#interview-questions) | Cross-entropy from maximum likelihood · MLE vs MAP and L2 · KL divergence and its asymmetry · forward vs reverse KL · Bayes' rule example · biased variance estimate · why log-likelihood |
-| [Math refresher: optimization](notes/math/optimization.md#interview-questions) | Learning-rate schedules · momentum and Adam vs gradient descent · stable learning rate and conditioning · mini-batch SGD and batch size · Adam with L2 vs AdamW · warmup · convexity and local minima |
+| [Math refresher: linear algebra](../00-math/notes/linear-algebra.md#interview-questions) | SVD vs eigen-decomposition · rank · condition number · symmetric matrices and PSD · gradient of wᵀAw · gradient of a linear layer |
+| [Math refresher: probability](../00-math/notes/probability.md#interview-questions) | Cross-entropy from maximum likelihood · MLE vs MAP and L2 · KL divergence and its asymmetry · forward vs reverse KL · Bayes' rule example · biased variance estimate · why log-likelihood |
+| [Math refresher: optimization](../00-math/notes/optimization.md#interview-questions) | Learning-rate schedules · momentum and Adam vs gradient descent · stable learning rate and conditioning · mini-batch SGD and batch size · Adam with L2 vs AdamW · warmup · convexity and local minima |
 | [Linear regression](notes/linear-regression.md#interview-questions) | Closed-form derivation · closed form vs gradient descent · MSE as maximum likelihood · assumptions and what breaks |
 | [Logistic regression and regularization](notes/logistic-regression.md#interview-questions) | Why it is a linear classifier · why L1 is sparse and L2 isn't · gradient derivation · why not MSE · separable data · reading a coefficient · more than two classes |
 

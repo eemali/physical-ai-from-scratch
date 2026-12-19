@@ -29,4 +29,4 @@ line-length = 100
 select = ["E", "F", "I", "B", "UP"]
 
 [tool.pytest.ini_options]
-testpaths = ["01-classical-ml"]
+testpaths = ["00-math", "01-classical-ml"]

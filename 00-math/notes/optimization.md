@@ -1,6 +1,6 @@
 # Math refresher: optimization
 
-**Phase:** 1 · **Code:** [`optimizers.py`](../../code/optimizers.py) · **Related:** [linear algebra](linear-algebra.md), [probability](probability.md), [linear regression](../linear-regression.md)
+**Phase:** 0 · **Code:** [`optimizers.py`](../code/optimizers.py) · **Related:** [linear algebra](linear-algebra.md), [probability](probability.md), [linear regression](../../01-classical-ml/notes/linear-regression.md)
 
 > [!NOTE]
 > Training is optimization: pick a loss, follow its gradient downhill. The learning rate, the shape of the loss surface (its curvature and conditioning), and how the optimizer remembers past gradients (momentum, Adam) decide whether training is fast, slow or unstable.
@@ -100,11 +100,11 @@ flowchart LR
 
 ## Code
 
-Implemented in [`optimizers.py`](../../code/optimizers.py), with tests in [`test_optimizers.py`](../../code/test_optimizers.py):
+Implemented in [`optimizers.py`](../code/optimizers.py), with tests in [`test_optimizers.py`](../code/test_optimizers.py):
 
 ```bash
-uv run python 01-classical-ml/code/optimizers.py          # add --save to rewrite the figure below
-uv run pytest 01-classical-ml
+uv run python 00-math/code/optimizers.py          # add --save to rewrite the figure below
+uv run pytest 00-math
 ```
 
 The test problem is $f(\mathbf{w}) = \frac{1}{2} \mathbf{w}^\top \mathbf{A} \mathbf{w}$ with $\mathbf{A} = \text{diag}(1, 25)$: a narrow valley with condition number 25, starting from $(-4, 2)$. The stability limit for gradient descent is $2 / \lambda_{\max} = 0.08$.
@@ -117,7 +117,7 @@ The test problem is $f(\mathbf{w}) = \frac{1}{2} \mathbf{w}^\top \mathbf{A} \mat
 | Gradient descent, learning rate 0.079 | 351 (just inside the limit: it bounces for a long time) |
 | Gradient descent, learning rate 0.081 | never: diverges, loss 2.6e+12 after 500 steps |
 
-![Optimizer paths on the loss contours and loss per iteration](../../assets/optimizers-quadratic.png)
+![Optimizer paths on the loss contours and loss per iteration](../assets/optimizers-quadratic.png)
 
 What the figure shows:
 

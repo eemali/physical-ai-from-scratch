@@ -1,6 +1,6 @@
 # Math refresher: linear algebra
 
-**Phase:** 1 · **Related:** [probability](probability.md), [optimization](optimization.md), [linear regression](../linear-regression.md)
+**Phase:** 0 · **Related:** [probability](probability.md), [optimization](optimization.md), [linear regression](../../01-classical-ml/notes/linear-regression.md)
 
 > [!NOTE]
 > Linear algebra is the language of ML: data is a matrix, a model layer is a matrix, and training is calculus on matrices. Four ideas carry most of the weight: matrices as transformations, eigen-decomposition, the singular value decomposition (SVD), and matrix calculus for gradients.
@@ -26,7 +26,7 @@ $$
 \text{proj}_{\mathbf{a}}(\mathbf{b}) = \frac{\mathbf{a}^\top \mathbf{b}}{\mathbf{a}^\top \mathbf{a}} \mathbf{a}
 $$
 
-Least squares generalizes this: the prediction $\hat{\mathbf{y}}$ is the projection of $\mathbf{y}$ onto the space spanned by the columns of $\mathbf{X}$ (see [linear regression](../linear-regression.md)).
+Least squares generalizes this: the prediction $\hat{\mathbf{y}}$ is the projection of $\mathbf{y}$ onto the space spanned by the columns of $\mathbf{X}$ (see [linear regression](../../01-classical-ml/notes/linear-regression.md)).
 
 ### Rank, column space and invertibility
 

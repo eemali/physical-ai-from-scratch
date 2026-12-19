@@ -1,6 +1,6 @@
 # Linear regression
 
-**Phase:** 1 · **Code:** [`linear_regression.py`](../code/linear_regression.py) · **Related:** math refreshers on [linear algebra](math/linear-algebra.md) (projection, normal equations), [probability](math/probability.md) (maximum likelihood) and [optimization](math/optimization.md) (gradient descent); logistic regression and regularization (coming next)
+**Phase:** 1 · **Code:** [`linear_regression.py`](../code/linear_regression.py) · **Related:** math refreshers on [linear algebra](../../00-math/notes/linear-algebra.md) (projection, normal equations), [probability](../../00-math/notes/probability.md) (maximum likelihood) and [optimization](../../00-math/notes/optimization.md) (gradient descent); logistic regression and regularization (coming next)
 
 > [!NOTE]
 > Linear regression predicts a number as a weighted sum of input features, choosing the weights that minimize the mean squared error. It is the simplest model with all the parts every later model has: parameters, a loss, a gradient and an optimizer.

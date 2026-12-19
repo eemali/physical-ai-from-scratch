@@ -1,6 +1,6 @@
 # Logistic regression and regularization
 
-**Phase:** 1 · **Code:** [`logistic_regression.py`](../code/logistic_regression.py) · **Related:** [linear regression](linear-regression.md), math refreshers on [probability](math/probability.md) (cross-entropy, MAP) and [optimization](math/optimization.md) (gradient descent, convexity)
+**Phase:** 1 · **Code:** [`logistic_regression.py`](../code/logistic_regression.py) · **Related:** [linear regression](linear-regression.md), math refreshers on [probability](../../00-math/notes/probability.md) (cross-entropy, MAP) and [optimization](../../00-math/notes/optimization.md) (gradient descent, convexity)
 
 > [!NOTE]
 > Logistic regression is a linear model of the log-odds: a weighted sum of the features is squashed by a sigmoid into a probability, and the weights are fit by maximizing the likelihood of the labels (minimizing cross-entropy). L2 or L1 regularization keeps the weights from growing without bound and, in the L1 case, switches off features entirely.
@@ -29,7 +29,7 @@ $$
 
 So $e^{w_j}$ is an **odds ratio**: one more unit of feature $j$ multiplies the odds of class 1 by $e^{w_j}$, with the other features fixed.
 
-**Loss.** Each label is a Bernoulli outcome with probability $p_i$. As derived in the [probability note](math/probability.md), the negative log-likelihood is the binary cross-entropy:
+**Loss.** Each label is a Bernoulli outcome with probability $p_i$. As derived in the [probability note](../../00-math/notes/probability.md), the negative log-likelihood is the binary cross-entropy:
 
 $$
 L(\mathbf{w}) = -\frac{1}{n} \sum_{i=1}^{n} \Big[ y_i \log p_i + (1 - y_i) \log (1 - p_i) \Big]
@@ -65,7 +65,7 @@ $$
 L_{\text{L2}}(\mathbf{w}) = L(\mathbf{w}) + \frac{\lambda}{2} \sum_{j=1}^{d} w_j^2, \qquad \nabla L_{\text{L2}} = \nabla L + \lambda \mathbf{w} \quad (\text{bias entry excluded})
 $$
 
-The penalty makes the loss strictly convex, so the minimum is unique and finite even on separable data. As in the [probability note](math/probability.md), this is MAP estimation with a Gaussian prior on the weights. The bias is left out because shifting all scores by a constant says nothing about model complexity.
+The penalty makes the loss strictly convex, so the minimum is unique and finite even on separable data. As in the [probability note](../../00-math/notes/probability.md), this is MAP estimation with a Gaussian prior on the weights. The bias is left out because shifting all scores by a constant says nothing about model complexity.
 
 **L1 regularization.** Penalize absolute values instead:
 
@@ -145,7 +145,7 @@ L1 found that 4 of the 30 measurements carry almost all of the signal. L2 shrank
 - **Linear probes** (Phase 2): logistic regression on frozen features measures how much a representation already knows.
 - **Reward models and DPO** (Phase 4): the Bradley–Terry preference model is logistic regression on the difference of two rewards, and the DPO loss is a logistic loss on a difference of log-probability ratios.
 - **Binary heads in robotics** (Phases 6–7): grasp success, contact, collision or "task done" predictors are a sigmoid on a learned score, trained with binary cross-entropy.
-- **Weight decay** (all phases): the L2 penalty here is the same weight decay used to train deep networks, applied in decoupled form by AdamW (see the [optimization note](math/optimization.md)).
+- **Weight decay** (all phases): the L2 penalty here is the same weight decay used to train deep networks, applied in decoupled form by AdamW (see the [optimization note](../../00-math/notes/optimization.md)).
 - **Feature selection**: L1-regularized logistic regression is a quick way to find which of many signals matter.
 
 ## Common pitfalls

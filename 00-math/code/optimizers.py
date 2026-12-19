@@ -3,9 +3,9 @@
 The test problem is f(w) = 0.5 * w^T A w with A = diag(1, 25): a long, narrow valley whose
 curvature differs 25x between the two directions (condition number 25).
 
-Run the demo:   uv run python 01-classical-ml/code/optimizers.py
-Save the figure: add --save (writes 01-classical-ml/assets/optimizers-quadratic.png)
-Run the tests:  uv run pytest 01-classical-ml
+Run the demo:   uv run python 00-math/code/optimizers.py
+Save the figure: add --save (writes 00-math/assets/optimizers-quadratic.png)
+Run the tests:  uv run pytest 00-math
 """
 
 import sys

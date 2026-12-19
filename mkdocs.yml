@@ -76,13 +76,13 @@ extra_javascript:
 
 nav:
   - Home: README.md
+  - "Phase 0: Math foundations":
+      - Linear algebra: 00-math/notes/linear-algebra.md
+      - Probability: 00-math/notes/probability.md
+      - Optimization: 00-math/notes/optimization.md
   - "Phase 1: Classical ML":
       - Overview: 01-classical-ml/README.md
       - Interview questions: 01-classical-ml/interview-qa.md
-      - Math refresher:
-          - Linear algebra: 01-classical-ml/notes/math/linear-algebra.md
-          - Probability: 01-classical-ml/notes/math/probability.md
-          - Optimization: 01-classical-ml/notes/math/optimization.md
       - Linear regression: 01-classical-ml/notes/linear-regression.md
       - Logistic regression: 01-classical-ml/notes/logistic-regression.md
   - Templates:

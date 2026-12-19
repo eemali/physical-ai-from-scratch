@@ -1,4 +1,4 @@
-"""Tests for optimizers.py. Run with: uv run pytest 01-classical-ml"""
+"""Tests for optimizers.py. Run with: uv run pytest 00-math"""
 
 import numpy as np
 import optimizers as opt
