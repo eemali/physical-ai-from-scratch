@@ -18,7 +18,7 @@ Why **squared** error? It punishes large mistakes much more than small ones, it 
 **Model.** Stack the $n$ samples as rows of $\mathbf{X} \in \mathbb{R}^{n \times d}$ and add a column of ones in front to get $\mathbf{X}_b \in \mathbb{R}^{n \times (d+1)}$. Then the bias is just $w_0$ and
 
 $$
-\hat{\mathbf{y}} = \mathbf{X}_b \mathbf{w}, \qquad \mathbf{w} \in \mathbb{R}^{d+1}, \; \hat{\mathbf{y}} \in \mathbb{R}^{n}
+\hat{\mathbf{y}} = \mathbf{X}_b \mathbf{w}, \qquad \mathbf{w} \in \mathbb{R}^{d+1}, \quad \hat{\mathbf{y}} \in \mathbb{R}^{n}
 $$
 
 **Loss.** The mean squared error:
@@ -31,7 +31,7 @@ $$
 **Gradient.** Expand the product:
 
 $$
-L(\mathbf{w}) = \frac{1}{n} \left( \mathbf{w}^\top \mathbf{X}_b^\top \mathbf{X}_b \mathbf{w} - 2\, \mathbf{y}^\top \mathbf{X}_b \mathbf{w} + \mathbf{y}^\top \mathbf{y} \right)
+L(\mathbf{w}) = \frac{1}{n} \left( \mathbf{w}^\top \mathbf{X}_b^\top \mathbf{X}_b \mathbf{w} - 2 \mathbf{y}^\top \mathbf{X}_b \mathbf{w} + \mathbf{y}^\top \mathbf{y} \right)
 $$
 
 Use $\nabla_{\mathbf{w}}(\mathbf{w}^\top A \mathbf{w}) = 2A\mathbf{w}$ for symmetric $A$, and $\nabla_{\mathbf{w}}(\mathbf{b}^\top \mathbf{w}) = \mathbf{b}$:
@@ -55,7 +55,7 @@ These are the **normal equations**: at the optimum, the residual vector is ortho
 **Gradient descent.** Start from $\mathbf{w} = \mathbf{0}$ and repeat, with learning rate $\eta$:
 
 $$
-\mathbf{w} \leftarrow \mathbf{w} - \eta \, \nabla_{\mathbf{w}} L
+\mathbf{w} \leftarrow \mathbf{w} - \eta \nabla_{\mathbf{w}} L
 $$
 
 **Probabilistic view: MSE is maximum likelihood.** Assume each target is the linear prediction plus Gaussian noise:
