@@ -31,11 +31,12 @@ $$
 <details markdown="1">
 <summary>Derivation of the bias correction (often asked)</summary>
 
-1. Unrolling the average from $\mathbf{m}_0 = \mathbf{0}$ gives $\mathbf{m}_t = (1 - \beta_1) \sum_{k=1}^{t} \beta_1^{t-k} \mathbf{g}_k$.
+1. Unrolling the average from $\mathbf{m}_0 = \mathbf{0}$ gives $\mathbf{m}_t = (1 - \beta_1) \sum _{k=1}^{t} \beta_1^{t-k} \mathbf{g}_k$.
 2. If the gradient were constant, $\mathbf{g}_k = \mathbf{g}$, the weights sum to $1 - \beta_1^t$, so $\mathbf{m}_t = (1 - \beta_1^t)\mathbf{g}$: too small in early steps.
 3. Dividing by $1 - \beta_1^t$ removes this factor. For example, at $t = 1$ with $\beta_1 = 0.9$, $\mathbf{m}_1 = 0.1\mathbf{g}$ and $\hat{\mathbf{m}}_1 = \mathbf{g}$. The same applies to $\mathbf{s}_t$ with $\beta_2$.
 
 </details>
+
 - Example: first gradient $(-4, 50)$ → Adam's first step with $\eta = 0.1$ is $(+0.1, -0.1)$. Gradient descent would move the second weight 12.5 times further.
 
 ## Key results
