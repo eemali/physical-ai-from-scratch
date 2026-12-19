@@ -32,7 +32,7 @@ flowchart TB
 
 Implement from scratch in NumPy:
 
-- [ ] Linear regression with gradient descent and the closed-form solution
+- [x] Linear regression with gradient descent and the closed-form solution ([note](notes/linear-regression.md))
 - [ ] Logistic regression with L2 regularization
 - [ ] PCA via SVD on a small image dataset
 - [ ] k-means

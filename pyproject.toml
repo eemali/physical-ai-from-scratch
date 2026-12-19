@@ -4,9 +4,16 @@ version = "0.1.0"
 description = "From classical ML to vision-language-action models: from-scratch PyTorch implementations, paper notes, and edge deployment on the path to Physical AI."
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "matplotlib>=3.11.2",
+    "numpy>=2.5.5",
+    "scikit-learn>=1.10.0",
+]
 
 [dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
 docs = [
     "mkdocs-material",
     "mkdocs-same-dir",

@@ -11,6 +11,8 @@ exclude_docs: |
   site/
   pyproject.toml
   uv.lock
+  __pycache__/
+  .pytest_cache/
 
 theme:
   name: material
@@ -69,6 +71,7 @@ nav:
   - "Phase 1: Classical ML":
       - Overview: 01-classical-ml/README.md
       - Interview questions: 01-classical-ml/interview-qa.md
+      - Linear regression: 01-classical-ml/notes/linear-regression.md
   - Templates:
       - Paper summary: 00-templates/paper-summary.md
       - Concept note: 00-templates/concept-note.md
