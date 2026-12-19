@@ -13,6 +13,8 @@ exclude_docs: |
   uv.lock
   __pycache__/
   .pytest_cache/
+  # MkDocs excludes a top-level templates/ folder by default; ours holds note templates.
+  !/templates/
 
 theme:
   name: material
@@ -84,5 +86,5 @@ nav:
       - Linear regression: 01-classical-ml/notes/linear-regression.md
       - Logistic regression: 01-classical-ml/notes/logistic-regression.md
   - Templates:
-      - Paper summary: 00-templates/paper-summary.md
-      - Concept note: 00-templates/concept-note.md
+      - Paper summary: templates/paper-summary.md
+      - Concept note: templates/concept-note.md
