@@ -103,7 +103,7 @@ flowchart LR
 Implemented in [`optimizers.py`](../../code/optimizers.py), with tests in [`test_optimizers.py`](../../code/test_optimizers.py):
 
 ```bash
-uv run python 01-classical-ml/code/optimizers.py
+uv run python 01-classical-ml/code/optimizers.py          # add --save to rewrite the figure below
 uv run pytest 01-classical-ml
 ```
 

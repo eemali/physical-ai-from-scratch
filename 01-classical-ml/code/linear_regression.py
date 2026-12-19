@@ -5,10 +5,16 @@ Two ways to fit the same model:
   2. Batch gradient descent on the mean squared error
 
 Run the demo:   uv run python 01-classical-ml/code/linear_regression.py
+Save the figure: add --save (writes 01-classical-ml/assets/linear-regression-fit.png)
 Run the tests:  uv run pytest 01-classical-ml
 """
 
+import sys
+from pathlib import Path
+
 import numpy as np
+
+FIGURE = Path(__file__).resolve().parent.parent / "assets" / "linear-regression-fit.png"
 
 # ---------------------------------------------------------------------------
 # Model, loss and gradient
@@ -105,21 +111,34 @@ def make_data(
     return X, y, w_true
 
 
-def plot_results(X, y, w_closed, w_gd, losses) -> None:
-    """Left: data and both fitted lines (1 feature only). Right: loss curve."""
+def plot_results(X, y, w_closed, w_gd, losses, out: Path | None = None) -> None:
+    """Left: data and both fitted lines (1 feature only). Right: the first 60 losses.
+
+    Shows the figure, or saves it to `out` if given.
+    """
     import matplotlib.pyplot as plt
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4))
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 4.2))
     order = np.argsort(X[:, 0])
     ax1.scatter(X[:, 0], y, s=12, alpha=0.6, label="data")
     ax1.plot(X[order, 0], predict(X[order], w_closed), label="closed form", lw=2)
     ax1.plot(X[order, 0], predict(X[order], w_gd), "--", label="gradient descent", lw=2)
-    ax1.set(xlabel="x", ylabel="y", title="Fitted lines")
+    ax1.set(xlabel="x", ylabel="y", title="Both methods find the same line")
     ax1.legend()
-    ax2.plot(losses)
-    ax2.set(xlabel="iteration", ylabel="MSE", title="Gradient descent loss", yscale="log")
+    ax2.plot(losses[:60])
+    ax2.axhline(mse_loss(X, y, w_closed), ls=":", c="gray", label="closed-form MSE")
+    ax2.set(
+        xlabel="iteration",
+        ylabel="MSE (log scale)",
+        title="Gradient descent converges in about 20 steps",
+        yscale="log",
+    )
+    ax2.legend()
     fig.tight_layout()
-    plt.show()
+    if out:
+        fig.savefig(out, dpi=100)
+    else:
+        plt.show()
 
 
 if __name__ == "__main__":
@@ -130,4 +149,4 @@ if __name__ == "__main__":
     print("closed form:       ", np.round(w_closed, 3))
     print("gradient descent:  ", np.round(w_gd, 3))
     print("final MSE:         ", round(mse_loss(X, y, w_gd), 4))
-    plot_results(X, y, w_closed, w_gd, losses)
+    plot_results(X, y, w_closed, w_gd, losses, out=FIGURE if "--save" in sys.argv else None)

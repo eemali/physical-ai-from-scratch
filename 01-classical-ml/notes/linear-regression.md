@@ -90,7 +90,7 @@ The closed form skips the loop entirely and jumps straight to the point where th
 Implemented in [`linear_regression.py`](../code/linear_regression.py), with tests in [`test_linear_regression.py`](../code/test_linear_regression.py):
 
 ```bash
-uv run python 01-classical-ml/code/linear_regression.py
+uv run python 01-classical-ml/code/linear_regression.py          # add --save to rewrite the figure below
 uv run pytest 01-classical-ml
 ```
 

@@ -4,12 +4,17 @@ The test problem is f(w) = 0.5 * w^T A w with A = diag(1, 25): a long, narrow va
 curvature differs 25x between the two directions (condition number 25).
 
 Run the demo:   uv run python 01-classical-ml/code/optimizers.py
+Save the figure: add --save (writes 01-classical-ml/assets/optimizers-quadratic.png)
 Run the tests:  uv run pytest 01-classical-ml
 """
 
+import sys
 from collections.abc import Callable
+from pathlib import Path
 
 import numpy as np
+
+FIGURE = Path(__file__).resolve().parent.parent / "assets" / "optimizers-quadratic.png"
 
 Grad = Callable[[np.ndarray], np.ndarray]
 
@@ -116,8 +121,8 @@ def run_comparison(n_steps: int = 200) -> dict[str, np.ndarray]:
     }
 
 
-def plot_comparison(paths: dict[str, np.ndarray], out: str | None = None) -> None:
-    """Left: paths on the loss contours. Right: loss per iteration."""
+def plot_comparison(paths: dict[str, np.ndarray], out: Path | None = None) -> None:
+    """Left: paths on the loss contours. Right: loss per iteration. Saves to `out` if given."""
     import matplotlib.pyplot as plt
 
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 4.5))
@@ -157,4 +162,4 @@ if __name__ == "__main__":
     for lr in (0.079, 0.081):
         final = quadratic_loss(gradient_descent(quadratic_grad, W0, lr, 500)[-1])
         print(f"Gradient descent lr {lr}: loss after 500 steps = {final:.2e}")
-    plot_comparison(paths)
+    plot_comparison(paths, out=FIGURE if "--save" in sys.argv else None)
