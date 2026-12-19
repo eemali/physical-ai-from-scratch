@@ -50,6 +50,8 @@ markdown_extensions:
   - pymdownx.details
   - pymdownx.highlight
   - pymdownx.inlinehilite
+  - pymdownx.tasklist:
+      custom_checkbox: true
   - pymdownx.arithmatex:
       generic: true
   - pymdownx.superfences:
@@ -63,6 +65,8 @@ extra_javascript:
 
 nav:
   - Home: README.md
+  - "Phase 1: Classical ML":
+      - Overview: 01-classical-ml/README.md
   - Templates:
       - Paper summary: 00-templates/paper-summary.md
       - Concept note: 00-templates/concept-note.md
