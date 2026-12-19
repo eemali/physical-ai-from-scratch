@@ -1,61 +1,73 @@
 # Physical AI from Scratch
 
-> From classical ML to vision-language-action models: from-scratch PyTorch implementations, paper notes, and edge deployment on the path to Physical AI.
+> Concepts, interview questions and minimal code, from classical machine learning to vision-language-action models.
 
-This repo is my structured path from machine-learning fundamentals to robot foundation models. Every core model is implemented from scratch, every key paper is summarized in a fixed format, and the path ends with a vision-language-action (VLA) model deployed on edge hardware.
+**Read online:** [eemali.github.io/physical-ai-from-scratch](https://eemali.github.io/physical-ai-from-scratch/)
 
-## The path
+This repository covers the concepts that Physical AI interviews commonly test, ordered from mathematical foundations to recent model families. Phases 0 to 5 cover general AI topics, and Phases 6 to 8 focus on Physical AI. Each topic is explained at four levels, from a first introduction to interview-ready detail, and key papers are summarized in each phase's `papers/` folder.
+
+## Learning path
 
 ```mermaid
 flowchart TB
     subgraph F[Foundations]
         direction LR
-        P0[0. Math] --> P1[1. Classical ML] --> P2[2. CNNs] --> P3[3. Transformers]
+        P0[0. Math] --> P1[1. Classical ML]
     end
-    subgraph G[Language and generative models]
+    subgraph A[Deep learning architectures]
+        direction LR
+        P2[2. CNNs] --> P3[3. Transformers]
+    end
+    subgraph M[Foundation models]
         direction LR
         P4[4. LLMs and VLMs] --> P5[5. Generative models]
     end
-    subgraph R[Robot learning]
+    subgraph P[Physical AI]
         direction LR
-        P6[6. RL and imitation] --> P7[7. VLAs and world models] --> P8[8. Edge deployment]
+        P6[6. RL and imitation] --> P7[7. VLAs and world models] --> P8[8. Deployment]
     end
-    F --> G --> R
+    F --> A --> M --> P
 ```
 
-## Progress
+## Contents
 
-| Phase | Focus | Key builds | Status |
-| --- | --- | --- | --- |
-| [0. Math foundations](00-math/README.md) | Linear algebra, probability, optimization | Gradient descent, momentum and Adam on a quadratic | Done: 3 notes |
-| [1. Classical ML](01-classical-ml/README.md) | Regression, trees, SVM, evaluation | NumPy linear and logistic regression, MLP with backprop, PCA, k-means, decision tree | In progress: 2 of 6 builds |
-| 2. CNNs | Training mechanics, ResNet, detection, segmentation, self-supervised vision | ResNet-18, U-Net, DINOv2 linear probe | Not started |
-| 3. Transformers | Attention, positional encoding, efficiency, ViT | GPT from scratch, ViT, KV cache | Not started |
-| 4. LLMs and VLMs | Scaling, fine-tuning, DPO, CLIP, VLM architectures, distributed training | LoRA fine-tune of a small VLM | Not started |
-| 5. Generative models | VAE, diffusion, flow matching | VAE, DDPM, flow matching on MNIST | Not started |
-| 6. RL and imitation | PPO, SAC, behaviour cloning, ACT, Diffusion Policy | PPO, ACT vs Diffusion Policy in LeRobot | Not started |
-| 7. VLAs and world models | RT-2, OpenVLA, π0, GR00T, world-action models | Fine-tuned VLA in simulation | Not started |
-| 8. Edge deployment | TensorRT, quantization, ROS 2, real-time inference | VLA on Jetson Orin, latency vs success | Not started |
+| Phase | Topics |
+| --- | --- |
+| [0. Math foundations](00-math/README.md) | Linear algebra, probability, optimization |
+| [1. Classical ML](01-classical-ml/README.md) | Regression, trees, SVM, evaluation, clustering |
+| 2. CNNs | Training mechanics, ResNet, detection, segmentation, self-supervised vision |
+| 3. Transformers | Attention, positional encoding, efficiency, ViT |
+| 4. LLMs and VLMs | Scaling, fine-tuning, DPO, CLIP, VLM architectures |
+| 5. Generative models | VAE, diffusion, flow matching |
+| 6. RL and imitation | PPO, SAC, behaviour cloning, ACT, Diffusion Policy |
+| 7. VLAs and world models | RT-2, OpenVLA, π0, GR00T, world models |
+| 8. Deployment | Quantization, ONNX and TensorRT, latency and throughput, real-time inference |
 
-## How notes are written
+## How each note is organized
 
-Every note starts from a template in `templates/`. The templates are guides rather than fixed structures: a section such as Code or Diagram is left out when it does not help to explain the topic.
+1. **Introduction:** the idea in plain language, with a diagram where it helps
+2. **Core:** formulas, key results and worked numbers, written as a cheatsheet
+3. **Interview:** questions with answers, short derivations of commonly asked results, and pitfalls
+4. **Code:** a minimal PyTorch implementation in the phase's `code/` folder, with the key lines shown in the note, for topics that are commonly asked in coding rounds
 
-- [`paper-summary.md`](templates/paper-summary.md): one per paper, with the problem, key idea, architecture, objective, results and limitations
-- [`concept-note.md`](templates/concept-note.md): one per concept, with the intuition, math, a diagram, code and interview questions
-
-Diagrams use [Mermaid](https://mermaid.js.org/), which GitHub renders directly. Equations use LaTeX.
+Sections that do not help a topic are left out. New notes start from the guides in `templates/`.
 
 ## Repo layout
 
-Each phase has its own folder, which is created when the phase starts:
-
 ```
 NN-phase-name/
-├── README.md         # goals, build list, results
-├── interview-qa.md   # interview questions
-├── notes/            # concept notes
+├── README.md         # index of the notes, and cross-topic interview questions
+├── notes/            # one note per topic
 ├── papers/           # paper summaries
-├── code/             # from-scratch implementations
-└── assets/           # diagrams and figures
+├── code/             # minimal PyTorch implementations, with their tests
+└── assets/           # figures
+templates/            # starting points for notes and paper summaries
+```
+
+## Using the repository
+
+```bash
+uv sync                    # install Python and the dependencies
+uv run pytest              # run the tests in every code file
+uv run mkdocs serve        # preview the website at http://127.0.0.1:8000
 ```
