@@ -76,10 +76,10 @@ The first term doesn't depend on $\mathbf{w}$, so maximizing the likelihood is t
 
 ```mermaid
 flowchart LR
-    X[Features X] --> B[Add bias column]
-    B --> P["Predict ŷ = X_b w"]
+    X[Features X] --> B[Add a bias column of ones to X]
+    B --> P["Predict ŷ = Xw"]
     P --> L[MSE loss]
-    L --> G["Gradient (2/n) X_bᵀ(ŷ − y)"]
+    L --> G["Gradient (2/n) Xᵀ(ŷ − y)"]
     G -->|"w ← w − η ∇L"| P
 ```
 

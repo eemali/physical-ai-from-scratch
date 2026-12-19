@@ -91,10 +91,10 @@ How each optimizer turns gradients into a step:
 ```mermaid
 flowchart LR
     G["Gradient g"] --> GD["Gradient descent: step = η g"]
-    G --> M["Momentum: v = βv + g, step = η v"]
-    G --> A1["Adam: m = average of g"]
-    G --> A2["Adam: s = average of g²"]
-    A1 --> AS["step = η m̂ / (√ŝ + ε)"]
+    G --> M["Momentum: v = βv + g<br>step = η v"]
+    G --> A1["Adam: m = running average of g"]
+    G --> A2["Adam: s = running average of g²"]
+    A1 --> AS["step = η m / (√s + ε)<br>with m and s bias-corrected"]
     A2 --> AS
 ```
 
