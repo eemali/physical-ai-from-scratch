@@ -1,0 +1,68 @@
+site_name: Physical AI from Scratch
+site_description: From classical ML to vision-language-action models, on the path to Physical AI.
+site_url: https://eemali.github.io/physical-ai-from-scratch/
+repo_url: https://github.com/eemali/physical-ai-from-scratch
+repo_name: eemali/physical-ai-from-scratch
+
+# Notes live in the repo root, so GitHub and the site read the same files.
+docs_dir: .
+exclude_docs: |
+  .venv/
+  site/
+  pyproject.toml
+  uv.lock
+
+theme:
+  name: material
+  features:
+    - navigation.instant
+    - navigation.sections
+    - navigation.top
+    - navigation.indexes
+    - search.highlight
+    - content.code.copy
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+
+plugins:
+  - same-dir
+  - search
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - github-callouts          # renders > [!NOTE] / > [!WARNING] boxes like GitHub
+  - pymdownx.details
+  - pymdownx.highlight
+  - pymdownx.inlinehilite
+  - pymdownx.arithmatex:
+      generic: true
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+
+extra_javascript:
+  - https://unpkg.com/mathjax@3/es5/tex-mml-chtml.js
+
+nav:
+  - Home: README.md
+  - Templates:
+      - Paper summary: 00-templates/paper-summary.md
+      - Concept note: 00-templates/concept-note.md

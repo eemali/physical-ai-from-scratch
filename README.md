@@ -7,18 +7,20 @@ This repo is my structured path from machine-learning fundamentals to robot foun
 ## The path
 
 ```mermaid
-flowchart LR
+flowchart TB
     subgraph F[Foundations]
+        direction LR
         P1[1. Classical ML] --> P2[2. CNNs] --> P3[3. Transformers]
     end
     subgraph G[Language and generative models]
+        direction LR
         P4[4. LLMs and VLMs] --> P5[5. Generative models]
     end
     subgraph R[Robot learning]
+        direction LR
         P6[6. RL and imitation] --> P7[7. VLAs and world models] --> P8[8. Edge deployment]
     end
-    P3 --> P4
-    P5 --> P6
+    F --> G --> R
 ```
 
 ## Progress
@@ -50,7 +52,7 @@ Each phase gets its own folder as I reach it:
 ```
 NN-phase-name/
 ├── README.md         # goals, build list, results
-├── interview-qa.md   # questions I must answer cold
+├── interview-qa.md   # interview questions
 ├── notes/            # concept notes
 ├── papers/           # paper summaries
 ├── code/             # from-scratch implementations
