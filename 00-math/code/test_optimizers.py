@@ -45,3 +45,10 @@ def test_warmup_cosine_schedule():
     assert all(a <= b for a, b in zip(lrs[:9], lrs[1:10], strict=True))  # warmup rises
     assert all(a >= b for a, b in zip(lrs[9:-1], lrs[10:], strict=True))  # cosine falls
     assert opt.warmup_cosine_lr(100, 100, 10, lr_max=1e-3) == pytest.approx(0.0)
+
+
+def test_step_decay_schedule():
+    assert opt.step_decay_lr(0, 100, 1.0) == pytest.approx(1.0)
+    assert opt.step_decay_lr(50, 100, 1.0) == pytest.approx(0.1)
+    assert opt.step_decay_lr(75, 100, 1.0) == pytest.approx(0.01)
+    assert opt.step_decay_lr(np.int64(75), 100, 1.0) == pytest.approx(0.01)
