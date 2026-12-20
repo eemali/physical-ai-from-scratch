@@ -233,7 +233,12 @@ for x, y in loader:
     scheduler.step()
 ```
 
-[`optimizers.py`](../code/optimizers.py) implements gradient descent, momentum, Adam and the warmup-plus-cosine schedule from scratch, and compares them on the quadratic of section 1 with $\mathbf{H} = \text{diag}(1, 25)$, starting from $[-4 \enspace 2]^\top$. Run it with `uv run python 00-math/code/optimizers.py`, and run its tests with `uv run pytest 00-math`.
+[`optimizers.py`](../code/optimizers.py) implements gradient descent, momentum, Adam and the warmup-plus-cosine schedule from scratch, and compares them on the quadratic of section 1 with $\mathbf{H} = \text{diag}(1, 25)$, starting from $[-4 \enspace 2]^\top$.
+
+```bash
+uv run python 00-math/code/optimizers.py   # add --save to rewrite the figures
+uv run pytest 00-math
+```
 
 | Optimizer and settings | Steps until the loss is below $10^{-6}$ |
 | --- | --- |
