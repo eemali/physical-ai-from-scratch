@@ -1,233 +1,326 @@
-# Math refresher: probability
+# Probability
 
 **Phase:** 0 · **Related:** [linear algebra](linear-algebra.md), [optimization](optimization.md), [linear regression](../../01-classical-ml/notes/linear-regression.md)
 
 > [!NOTE]
-> Most loss functions in machine learning can be derived from a probabilistic model. Mean squared error corresponds to assuming Gaussian noise, cross-entropy is the negative log-likelihood of a categorical model, and regularization corresponds to a prior distribution on the weights. Bayes' rule, maximum likelihood estimation, and the related quantities entropy, cross-entropy and KL divergence connect these ideas.
+> Most loss functions in machine learning come from a probabilistic model of the data. This note covers expectation and covariance, Bayes' rule, the Gaussian distribution, maximum likelihood and MAP estimation, and entropy, cross-entropy and KL divergence.
 
-## Intuition
+## Introduction
 
-A probabilistic model does not only predict a single value; it assigns **probabilities** to all possible outcomes. Training can then be stated as a question: which parameter values make the observed data most probable? Answering this question is called maximum likelihood estimation, and it produces the standard loss functions.
+- **A probability distribution** assigns a probability to every possible value of a random variable: a probability mass function for discrete values, a density for continuous ones.
+- **Data:** training samples are usually assumed to be independent and identically distributed (i.i.d.), drawn from an unknown data distribution.
+- **Model:** a model defines a distribution $p(y \mid \mathbf{x}; \theta)$ over outputs, and training chooses the parameters $\theta$ that make the observed data most probable.
+- **Losses:** mean squared error assumes Gaussian noise, cross-entropy is the negative log-likelihood of a categorical model, and weight regularization is a prior on the parameters.
 
-Bayes' rule adds a second source of information: what we believed about the parameters **before** seeing the data, called the prior. Combining the prior with the evidence from the data gives the posterior distribution. Choosing the parameters at the peak of the posterior is called maximum a posteriori (MAP) estimation, and it is equivalent to maximum likelihood estimation with a regularization term.
+## Core
 
-Entropy measures the uncertainty of a distribution. Cross-entropy measures the average surprise of a model distribution $q$ when it is evaluated on data that actually comes from the distribution $p$. KL divergence measures the additional surprise caused by using $q$ instead of the true distribution $p$. Therefore, minimizing the cross-entropy loss moves the model distribution towards the data distribution.
+### 1. Expectation, variance and covariance
 
-## Math
+| Quantity | Formula | Meaning |
+| --- | --- | --- |
+| Expectation | $\mathbb{E}[x] = \sum_x x p(x)$ | Average value under the distribution |
+| Variance | $\text{Var}[x] = \mathbb{E}[(x - \mathbb{E}[x])^2] = \mathbb{E}[x^2] - \mathbb{E}[x]^2$ | Average squared deviation from the mean |
+| Covariance | $\text{Cov}[x, y] = \mathbb{E}[(x - \mathbb{E}[x])(y - \mathbb{E}[y])]$ | How two variables vary together |
+| Covariance matrix | $\boldsymbol{\Sigma} = \mathbb{E}[(\mathbf{x} - \boldsymbol{\mu})(\mathbf{x} - \boldsymbol{\mu})^\top]$ | All pairwise covariances; symmetric and PSD (see [linear algebra](linear-algebra.md)) |
 
-### Expectation, variance and covariance
+For continuous variables, the sums become integrals over the density.
 
-$$
-\mathbb{E}[x] = \sum_x x p(x), \qquad \text{Var}[x] = \mathbb{E}\big[(x - \mathbb{E}[x])^2\big] = \mathbb{E}[x^2] - \mathbb{E}[x]^2
-$$
+- **Expectation is linear, even for dependent variables, but variance is not.**
 
-For a vector $\mathbf{x}$, the covariance matrix is $\boldsymbol{\Sigma} = \mathbb{E}[(\mathbf{x} - \boldsymbol{\mu})(\mathbf{x} - \boldsymbol{\mu})^\top]$. It is symmetric and positive semi-definite (see [linear algebra](linear-algebra.md)). Expectation is linear, $\mathbb{E}[a x + b y] = a \mathbb{E}[x] + b \mathbb{E}[y]$, whether or not $x$ and $y$ are independent.
+    $\mathbb{E}[ax + by] = a\mathbb{E}[x] + b\mathbb{E}[y]$ holds for any $x$ and $y$. For variance, $\text{Var}[x + y] = \text{Var}[x] + \text{Var}[y] + 2\text{Cov}[x, y]$, so variances add only when the covariance is zero.
 
-### Bayes' rule
+- **Independent variables have zero covariance, but zero covariance does not imply independence.**
 
-For parameters $\theta$ and observed data $\mathcal{D}$:
+    Covariance measures only linear dependence. For example, if $x$ is uniform on $[-1, 1]$ and $y = x^2$, then $\text{Cov}[x, y] = 0$, although $y$ is completely determined by $x$. The covariance is zero because $y$ rises with $x$ on the right half and falls on the left half, so the two effects cancel. For jointly Gaussian variables, however, zero covariance does imply independence.
 
-$$
-\underbrace{p(\theta \mid \mathcal{D})}_{\text{posterior}} = \frac{\overbrace{p(\mathcal{D} \mid \theta)}^{\text{likelihood}} \overbrace{p(\theta)}^{\text{prior}}}{\underbrace{p(\mathcal{D})}_{\text{evidence}}}
-$$
+- **The average of $n$ independent samples with variance $\sigma^2$ has variance $\sigma^2 / n$.**
 
-The evidence $p(\mathcal{D})$ does not depend on $\theta$; it only scales the posterior so that it sums to one. When we compare different values of $\theta$, it can therefore be ignored, and it is sufficient to use the proportionality: posterior $\propto$ likelihood $\times$ prior.
+    Scaling a variable by $1/n$ multiplies its variance by $1/n^2$, and the variances of the $n$ independent samples add to $n\sigma^2$, which gives $\sigma^2 / n$. The standard deviation therefore falls only as $1 / \sqrt{n}$: four times as many samples halve the noise. If the samples are positively correlated, the covariance terms do not vanish and the variance falls more slowly.
 
-### The Gaussian
+**In ML:** by linearity of expectation, a mini-batch gradient is an unbiased estimate of the full gradient, and by the result above, its variance is $\sigma^2 / B$ for a batch of size $B$ (see [optimization](optimization.md)). PCA produces uncorrelated features, which are not necessarily independent.
 
-$$
-\mathcal{N}(\mathbf{x}; \boldsymbol{\mu}, \boldsymbol{\Sigma}) = \frac{1}{(2\pi)^{d/2} \det(\boldsymbol{\Sigma})^{1/2}} \exp\left(-\frac{1}{2} (\mathbf{x} - \boldsymbol{\mu})^\top \boldsymbol{\Sigma}^{-1} (\mathbf{x} - \boldsymbol{\mu})\right)
-$$
+### 2. Bayes' rule
 
-Three properties explain why the Gaussian distribution is used so widely in machine learning and estimation:
-
-- A linear transformation of a Gaussian random variable is again Gaussian.
-- Conditioning one part of a jointly Gaussian vector on another part gives a Gaussian distribution. This property is the basis of the Kalman filter update.
-- By the central limit theorem, the sum of many small independent effects tends towards a Gaussian distribution. For this reason, measurement noise is usually modelled as Gaussian.
-
-### Maximum likelihood (MLE)
-
-Assume that the samples are independent and identically distributed (i.i.d.). The likelihood of the dataset is then the product of the probabilities of the individual samples. We maximize the logarithm of the likelihood instead, because the logarithm turns the product into a sum and does not change the location of the maximum:
+Bayes' rule updates a prior belief about the parameters $\theta$ with the evidence from the data $\mathcal{D}$:
 
 $$
-\hat{\theta}_{\text{MLE}} = \arg\max_\theta \sum_{i=1}^{n} \log p(x_i \mid \theta)
+\underbrace{p(\theta \mid \mathcal{D})} _{\text{posterior}} = \frac{\overbrace{p(\mathcal{D} \mid \theta)}^{\text{likelihood}} \enspace \overbrace{p(\theta)}^{\text{prior}}}{\underbrace{p(\mathcal{D})} _{\text{evidence}}}
 $$
 
-For a Gaussian distribution, maximum likelihood gives the sample mean as the estimate of the mean, and a variance estimate that divides by $n$:
+- **The evidence does not depend on $\theta$, so for estimation the posterior is proportional to the likelihood times the prior.**
+
+    The evidence $p(\mathcal{D})$ only normalizes the posterior. It is needed to compare models, but not to find the best parameters of one model.
+
+- **The likelihood is not a probability distribution over $\theta$.**
+
+    $p(\mathcal{D} \mid \theta)$ is a distribution over the data for a fixed $\theta$. As a function of $\theta$, it does not sum or integrate to one.
+
+**Example:** a condition affects 1% of people, which is the prior. A test detects it in 90% of affected people, which is the likelihood, and wrongly flags 5% of healthy people as positive. These two rates are separate: the 10% of affected people that the test misses are false negatives, while the 5% of healthy people it flags are false positives. The probability of the condition after a positive result is
+
+$$P(\text{condition} \mid +) = \frac{0.90 \times 0.01}{0.90 \times 0.01 + 0.05 \times 0.99} \approx 0.15$$
+
+The denominator is the evidence: the total probability of a positive result, from both groups. In counts, out of 10,000 people, 90 of the 100 affected people test positive, but so do 495 of the 9,900 healthy people. Only 90 of the 585 positive results, about 15%, are correct.
+
+**In ML:** a Kalman filter applies Bayes' rule at every step: the predicted state is the prior, the measurement gives the likelihood, and the updated state is the posterior.
+
+### 3. Gaussian distribution
+
+The Gaussian distribution in $d$ dimensions, with mean $\boldsymbol{\mu}$ and covariance $\boldsymbol{\Sigma}$, is
 
 $$
-\hat{\mu} = \frac{1}{n} \sum_{i=1}^{n} x_i, \qquad \hat{\sigma}^2_{\text{MLE}} = \frac{1}{n} \sum_{i=1}^{n} (x_i - \hat{\mu})^2
+\mathcal{N}(\mathbf{x}; \boldsymbol{\mu}, \boldsymbol{\Sigma}) = \frac{1}{\sqrt{(2\pi)^d \det(\boldsymbol{\Sigma})}} \exp\left(-\frac{1}{2} (\mathbf{x} - \boldsymbol{\mu})^\top \boldsymbol{\Sigma}^{-1} (\mathbf{x} - \boldsymbol{\mu})\right)
 $$
 
-This variance estimate is **biased**: its expected value is $\frac{n-1}{n}\sigma^2$ rather than $\sigma^2$. The bias arises because $\hat{\mu}$ is estimated from the same data that is used to compute the deviations. Dividing by $n - 1$ instead of $n$ removes the bias.
+- **The density is constant on ellipses whose axes are the eigenvectors of $\boldsymbol{\Sigma}$.**
 
-### Maximum a posteriori (MAP): priors become regularizers
+    The exponent contains the squared Mahalanobis distance $(\mathbf{x} - \boldsymbol{\mu})^\top \boldsymbol{\Sigma}^{-1} (\mathbf{x} - \boldsymbol{\mu})$. The length of each axis of the ellipse is proportional to the square root of the corresponding eigenvalue.
 
-MAP estimation maximizes the posterior instead of the likelihood. Taking the logarithm of the posterior adds the log-prior to the log-likelihood:
+- **A linear transformation of a Gaussian is Gaussian.**
 
-$$
-\hat{\theta}_{\text{MAP}} = \arg\max_\theta \left[ \sum_{i=1}^{n} \log p(x_i \mid \theta) + \log p(\theta) \right]
-$$
+    If $\mathbf{x} \sim \mathcal{N}(\boldsymbol{\mu}, \boldsymbol{\Sigma})$, then $\mathbf{A}\mathbf{x} + \mathbf{b} \sim \mathcal{N}(\mathbf{A}\boldsymbol{\mu} + \mathbf{b}, \mathbf{A}\boldsymbol{\Sigma}\mathbf{A}^\top)$.
 
-Consider linear regression with Gaussian noise of variance $\sigma^2$ and a Gaussian prior on the weights, $\mathbf{w} \sim \mathcal{N}(\mathbf{0}, \tau^2 \mathbf{I})$. Maximizing the posterior is then equivalent to minimizing
+- **Marginalizing or conditioning a joint Gaussian gives a Gaussian.**
 
-$$
-\sum_{i=1}^{n} (y_i - \mathbf{x}_i^\top \mathbf{w})^2 + \frac{\sigma^2}{\tau^2} \lVert \mathbf{w} \rVert^2
-$$
+    This keeps every step of a Kalman filter Gaussian, so the filter only needs to track a mean and a covariance.
 
-This is the objective of **ridge regression (L2 regularization)** with penalty strength $\lambda = \sigma^2 / \tau^2$. A narrow prior, which has a small $\tau$, expresses a strong belief that the weights are close to zero and therefore gives a larger $\lambda$ and stronger regularization. A Laplace prior on the weights gives **L1 regularization (lasso)** instead. As the number of samples $n$ grows, the likelihood term grows with $n$ while the prior term stays the same size, so the MAP estimate approaches the maximum likelihood estimate.
+- **Sums of many small independent effects tend to a Gaussian.**
 
-### Entropy, cross-entropy and KL divergence
+    This is the central limit theorem, and it is the usual reason for modelling noise as Gaussian.
 
-For discrete distributions $p$ (the truth) and $q$ (the model):
+**In ML:** Gaussian noise leads to the squared-error loss (section 4). VAEs use $\mathcal{N}(\mathbf{0}, \mathbf{I})$ as the prior over latent variables, and diffusion models add Gaussian noise step by step.
 
-$$
-H(p) = -\sum_x p(x) \log p(x), \qquad H(p, q) = -\sum_x p(x) \log q(x)
-$$
+### 4. Maximum likelihood estimation (MLE)
+
+Maximum likelihood chooses the parameters that make the observed data most probable:
 
 $$
-D_{\mathrm{KL}}(p \parallel q) = \sum_x p(x) \log \frac{p(x)}{q(x)} = H(p, q) - H(p) \geq 0
+\hat{\theta}_{\text{MLE}} = \arg\max_\theta \sum_i \log p(x_i \mid \theta)
 $$
 
-- **Entropy** $H(p)$ is the average surprise of samples drawn from $p$. It is zero when one outcome is certain, and it is largest for a uniform distribution.
-- **Cross-entropy** $H(p, q)$ is the average surprise when the model distribution $q$ is used to evaluate data that actually comes from $p$.
-- **KL divergence** is the difference between the cross-entropy and the entropy. It is zero only when $q = p$. It is **not symmetric**, because $D_{\mathrm{KL}}(p \parallel q)$ and $D_{\mathrm{KL}}(q \parallel p)$ are generally different, so it is not a distance in the mathematical sense.
+- **Samples are assumed i.i.d., so the likelihood is a product and its logarithm is a sum.**
 
-The cross-entropy equals the entropy of the data plus the KL divergence, $H(p, q) = H(p) + D_{\mathrm{KL}}(p \parallel q)$. The entropy $H(p)$ depends only on the data distribution, so it is a constant with respect to the model parameters. Therefore, **the parameters that minimize the cross-entropy also minimize the KL divergence**. In practice $p$ is the empirical distribution of the training samples, and the cross-entropy is then the average negative log-likelihood of those samples. Minimizing it is therefore the same as maximizing the likelihood.
+    The logarithm keeps the same maximum, turns the product into a sum that is easy to differentiate and to average over mini-batches, and avoids the underflow of a product of many small probabilities. Consecutive frames of sequential data are not independent, so treating them as i.i.d. makes the model overconfident.
 
-### Cross-entropy is maximum likelihood for classification
+- **Each common loss is the negative log-likelihood of the label under an assumed probability distribution.**
 
-For binary labels, the model predicts the probability $\hat{p} = p(y = 1 \mid \mathbf{x})$, and each label is treated as a Bernoulli random variable. The likelihood of one label can be written as $\hat{p}^{y} (1 - \hat{p})^{1 - y}$: this expression equals $\hat{p}$ when $y = 1$ and $1 - \hat{p}$ when $y = 0$. For independent samples, the likelihood of the dataset is the product of these terms. Taking the negative logarithm turns the product into a sum and gives the **binary cross-entropy**:
+    The network's output is read as the parameters of a distribution over the label, and maximum likelihood minimizes $-\log p(y \mid \mathbf{x})$ for each sample. Gaussian noise gives mean squared error, Laplace noise gives mean absolute error, a Bernoulli label gives binary cross-entropy, and a categorical label gives cross-entropy.
+
+<details markdown="1">
+<summary>Negative log-likelihood of each loss, and what the choice assumes</summary>
+
+The output is the mean of a Gaussian in regression, or the class probabilities in classification. Writing out $-\log p(y \mid \mathbf{x})$ for each distribution gives the standard losses. Additive constants and fixed scale factors do not change the minimizing parameters, so they are dropped.
+
+| Model for the label | Negative log-likelihood of one sample | Loss |
+| --- | --- | --- |
+| Gaussian with fixed variance $\sigma^2$ | $(y - \hat{y})^2 / (2\sigma^2)$ plus a constant | Mean squared error |
+| Laplace with fixed scale $b$ | $\lvert y - \hat{y} \rvert / b$ plus a constant | Mean absolute error |
+| Bernoulli with probability $\hat{p}$ | $-[y \log \hat{p} + (1 - y) \log (1 - \hat{p})]$ | Binary cross-entropy |
+| Categorical with probabilities $\hat{\mathbf{p}}$ | $-\log \hat{p} _y$, the log-probability of the true class | Cross-entropy |
+
+The choice of loss is therefore an assumption about the noise in the labels. The light tails of the Gaussian make large errors very unlikely, so MSE reacts strongly to outliers. The heavier tails of the Laplace distribution make MAE more robust.
+
+</details>
+
+- **Compute the log-probabilities from the logits with log-softmax, not as the logarithm of the softmax.**
+
+    Computing $\log \hat{p}_k$ in two steps fails: a large logit makes $e^{z_k}$ overflow to infinity, which gives `nan`, and a very small probability rounds to zero, which gives $\log 0 = -\infty$. Subtracting the largest logit $m = \max_j z_j$ and taking the logarithm directly avoids both. In PyTorch, pass the logits directly to `F.cross_entropy`, or `nn.BCEWithLogitsLoss` for binary labels, and do not apply a softmax or sigmoid first.
+
+<details markdown="1">
+<summary>The stable formula, why it works, and an example</summary>
+
+The logits $\mathbf{z}$ are the raw outputs of the last layer, and the softmax turns them into probabilities, $\hat{p}_k = e^{z_k} / \sum_j e^{z_j}$. The softmax does not change when the same constant is subtracted from every logit, so
+
+$$\log \hat{p}_k = z_k - m - \log \sum_j e^{z_j - m}$$
+
+After the shift, the largest exponent is $e^0 = 1$. Nothing overflows, and the sum is at least 1, so its logarithm is always defined. Both PyTorch functions compute this stable form internally. For example, $\mathbf{z} = [1000 \enspace 1001 \enspace 1002]^\top$ gives `nan` with the naive formula, but the log-probabilities $[-2.408 \enspace -1.408 \enspace -0.408]^\top$ with the stable one.
+
+</details>
+
+- **The maximum-likelihood estimate of a Gaussian's mean is unbiased, but the estimate of its variance is biased.**
+
+    The estimates are the sample mean $\hat{\mu} = \frac{1}{n} \sum_i x_i$ and the sample variance $\hat{\sigma}^2 = \frac{1}{n} \sum_i (x_i - \hat{\mu})^2$. An estimate is unbiased when its expected value equals the true value. By linearity of expectation, $\mathbb{E}[\hat{\mu}] = \mu$, but $\mathbb{E}[\hat{\sigma}^2] = \frac{n-1}{n} \sigma^2$, which is $0.8\sigma^2$ for $n = 5$. Dividing by $n - 1$ instead of $n$ (Bessel's correction) removes the bias. In PyTorch, `torch.var` divides by $n - 1$ by default; `correction=0` gives the maximum-likelihood estimate.
+
+<details markdown="1">
+<summary>Why the variance estimate is biased, with its derivation</summary>
+
+The variance estimate measures deviations from the sample mean instead of the true mean $\mu$. The sample mean is the point that minimizes the sum of squared deviations for this data, so the deviations from it are smaller than the deviations from the true mean, and the estimate is too small on average. The difference is negligible for large datasets, but it matters for statistics computed over small batches.
+
+1. Expanding the square gives $\sum_i (x_i - \hat{\mu})^2 = \sum_i x_i^2 - n\hat{\mu}^2$.
+2. Each sample has $\mathbb{E}[x_i^2] = \sigma^2 + \mu^2$. The sample mean has variance $\sigma^2 / n$ (section 1), so $\mathbb{E}[\hat{\mu}^2] = \sigma^2 / n + \mu^2$.
+3. Therefore the expected sum is $n(\sigma^2 + \mu^2) - n(\sigma^2 / n + \mu^2) = (n - 1)\sigma^2$, and dividing by $n$ gives $\frac{n-1}{n} \sigma^2$.
+
+</details>
+
+**In ML:** every classification loss, including next-token prediction in language models, is a cross-entropy. Behaviour cloning trains a policy by maximizing the likelihood of the demonstrated actions.
+
+### 5. Maximum a posteriori estimation (MAP)
+
+MAP chooses the parameters with the highest posterior probability. Taking the logarithm of Bayes' rule and dropping the evidence, which does not depend on $\theta$, adds the log-prior to the log-likelihood:
 
 $$
-\mathcal{L} = -\sum_{i=1}^{n} \Big[ y_i \log \hat{p}_i + (1 - y_i) \log (1 - \hat{p}_i) \Big]
+\hat{\theta}_{\text{MAP}} = \arg\max_\theta \Big[ \sum_i \log p(x_i \mid \theta) + \log p(\theta) \Big]
 $$
 
-With $K$ classes and a softmax output, the same argument gives the categorical cross-entropy $-\sum_i \log \hat{p} _{i, y_i}$, which is the negative log-probability that the model assigns to the correct class of each sample. Here $\hat{p} _{i, y_i}$ means the entry of the softmax output for sample $i$ at its true class $y_i$. For example, if sample $i$ is labelled class 3, it is the probability the model gave to class 3.
+- **A Gaussian prior on the weights gives L2 regularization, with $\lambda = \sigma^2 / \tau^2$.**
 
-## Diagram
+    Here $\sigma^2$ is the noise variance and $\tau^2$ is the prior variance, $\mathbf{w} \sim \mathcal{N}(\mathbf{0}, \tau^2 \mathbf{I})$. A narrow prior, meaning a small $\tau^2$, expresses a strong belief that the weights are small, and therefore gives a large $\lambda$. This value of $\lambda$ applies when the loss is the sum of squared errors. If the loss is the mean instead, dividing the whole objective by $n$ does not change its minimum, so the same prior corresponds to $\lambda = \sigma^2 / (n\tau^2)$.
 
-The diagram shows how the prior and the data lead to three kinds of estimate:
+<details markdown="1">
+<summary>Derivation of ridge regression from MAP</summary>
 
-```mermaid
-flowchart LR
-    Pr["Prior p(θ)"] --> Post["Posterior p(θ | D)"]
-    L["Likelihood p(D | θ)"] --> Post
-    L --> MLE["MLE: maximize likelihood"]
-    Post --> MAP["MAP: peak of posterior = MLE + regularizer"]
-    Post --> FB["Full Bayesian: keep the whole distribution"]
-```
+1. With Gaussian noise, the log-likelihood of linear regression is $-\frac{1}{2\sigma^2} \sum_i (y_i - \mathbf{x}_i^\top \mathbf{w})^2$ plus a constant.
+2. The log of the Gaussian prior is $-\frac{1}{2\tau^2} \lVert \mathbf{w} \rVert^2$ plus a constant.
+3. Multiplying the sum of the two by $-2\sigma^2$ turns the maximization into a minimization and gives the ridge objective:
 
-## Code
+$$\min_{\mathbf{w}} \sum_i (y_i - \mathbf{x}_i^\top \mathbf{w})^2 + \frac{\sigma^2}{\tau^2} \lVert \mathbf{w} \rVert^2$$
 
-The following code computes the quantities defined above for $p = (0.7, 0.2, 0.1)$ and $q = (0.4, 0.4, 0.2)$. The results are in nats, because the natural logarithm is used:
+</details>
 
-```python
-import numpy as np
+- **A Laplace prior on the weights gives L1 regularization, which sets some weights to exactly zero.**
 
-p = np.array([0.7, 0.2, 0.1])
-q = np.array([0.4, 0.4, 0.2])
+    A Laplace prior with scale $b$ has $\log p(\mathbf{w}) = -\lVert \mathbf{w} \rVert_1 / b$ plus a constant, which gives L1 regularization with $\lambda = 2\sigma^2 / b$. The gradient of the L1 penalty has the same size, $\lambda$, however small a weight is, so it can push a weight all the way to zero. The gradient of the L2 penalty, $2\lambda w$, shrinks as the weight shrinks, so L2 makes weights small but rarely exactly zero.
 
-entropy = -(p * np.log(p)).sum()          # 0.802
-cross_entropy = -(p * np.log(q)).sum()    # 0.986
-kl_pq = (p * np.log(p / q)).sum()         # 0.184 = cross_entropy - entropy
-kl_qp = (q * np.log(q / p)).sum()         # 0.192, not equal: KL is not symmetric
+- **As the amount of data grows, MAP approaches MLE.**
 
-# Softmax must subtract the max first, or large logits overflow
-z = np.array([1000.0, 1001.0, 1002.0])
-np.exp(z) / np.exp(z).sum()                        # [nan, nan, nan]
-np.exp(z - z.max()) / np.exp(z - z.max()).sum()    # [0.090, 0.245, 0.665]
-```
+    The log-likelihood is a sum over the samples and grows with the dataset, while the log-prior stays fixed. The prior therefore matters most when the data is scarce.
 
-To check the bias of the variance estimate, we drew 200,000 samples of size $n = 5$ from a standard Gaussian distribution, whose true variance is 1. The maximum likelihood estimate, which divides by $n$, has an average value of 0.80, which matches $\frac{n-1}{n} = 0.8$. The estimate that divides by $n - 1$ has an average value of 1.00.
+**In ML:** weight decay is a Gaussian prior on the weights. MAP keeps only the peak of the posterior; full Bayesian methods keep the whole posterior and use it to express uncertainty.
 
-## Where it is used
+### 6. Entropy, cross-entropy and KL divergence
 
-- **Classification** (Phase 1 onwards): every classification loss in this roadmap is a cross-entropy. **Next-token prediction** in language models (Phases 3–4) is a categorical cross-entropy over the vocabulary.
-- **Regularization** (Phase 1): L2 weight decay corresponds to a Gaussian prior on the weights, and L1 regularization corresponds to a Laplace prior.
-- **VAEs and diffusion models** (Phase 5): the training objective is a bound on the likelihood that contains a KL divergence between two distributions.
-- **RLHF and DPO** (Phase 4): a KL penalty, explicit in RLHF and built into the DPO loss, keeps the fine-tuned model close to a reference model. **PPO** (Phase 6) limits how far each update moves the policy, usually by clipping and sometimes with a KL penalty.
-- **Stochastic robot policies** (Phases 6–7): a policy outputs a probability distribution over actions, and behaviour cloning maximizes the likelihood of the actions in the demonstrations.
-- **Kalman filters and sensor fusion**: the Kalman filter applies Bayes' rule with Gaussian distributions, so the posterior after each measurement is again Gaussian.
+The surprise of an outcome with probability $q(x)$ is $-\log q(x)$: a rare outcome is more surprising than a common one. Each quantity below is an average surprise.
 
-## Common pitfalls
+| Quantity | Formula | Meaning |
+| --- | --- | --- |
+| Entropy | $H(p) = -\sum_x p(x) \log p(x)$ | Uncertainty of $p$: zero for a certain outcome, largest for a uniform distribution |
+| Cross-entropy | $H(p, q) = -\sum_x p(x) \log q(x)$ | Average surprise of the model $q$ on data from $p$ |
+| KL divergence | $D_{\mathrm{KL}}(p \parallel q) = \sum_x p(x) \log \frac{p(x)}{q(x)}$ | Extra surprise from using $q$ instead of $p$ |
 
-> [!WARNING]
-> Do not compute `log(softmax(z))` as two separate steps. Large logits cause the exponential to overflow, and very small probabilities are rounded to zero, which gives `log(0) = -inf`. Use a combined, numerically stable function such as `log_softmax`, which computes the log-sum-exp after subtracting the maximum logit.
+With the natural logarithm, these quantities are measured in nats; with $\log_2$, they are measured in bits. The entropy of a distribution over $K$ outcomes lies between 0 and $\log K$. For example, a fair coin has an entropy of $\log 2 \approx 0.693$ nats, which is 1 bit.
 
-- **Confusing the likelihood with a probability of the parameters.** The likelihood $p(\mathcal{D} \mid \theta)$ is a function of $\theta$, but it is not a probability distribution over $\theta$, and it does not sum to one over $\theta$.
-- **Treating KL divergence as a distance.** KL divergence is not symmetric, and the two directions lead to different behaviour when a model is fitted (see the interview question on forward and reverse KL).
-- **Ignoring the i.i.d. assumption.** Adding log-likelihoods over samples assumes that the samples are independent. Consecutive frames recorded by a robot or a car are strongly correlated, so treating them as independent overstates the amount of evidence in the data.
-- **Using the biased variance by mistake.** NumPy's `np.var` divides by $n$ by default (`ddof=0`). Pass `ddof=1` to obtain the unbiased estimate.
-- **Assuming that probabilities are calibrated.** A softmax output sums to one, but this does not guarantee that its values are reliable probabilities. Calibration must be checked separately, for example with a reliability diagram.
+> [!IMPORTANT]
+> $H(p, q) = H(p) + D_{\mathrm{KL}}(p \parallel q)$, and $H(p)$ does not depend on the model. Minimizing cross-entropy, minimizing KL divergence and maximizing likelihood therefore give the same parameters.
+
+- **KL divergence is never negative, and it is zero only when $q = p$.**
+
+    This is Gibbs' inequality. It also means that the lowest possible cross-entropy is $H(p)$, not zero. With one-hot labels, $H(p) = 0$. Label smoothing mixes the one-hot labels with a uniform distribution, so $H(p)$, and therefore the lowest possible loss, is above zero.
+
+- **KL divergence is not symmetric, so it is not a distance.**
+
+    In general, $D_{\mathrm{KL}}(p \parallel q) \neq D_{\mathrm{KL}}(q \parallel p)$. Forward KL, $D_{\mathrm{KL}}(p \parallel q)$, is mode-covering and is minimized by maximum likelihood. Reverse KL, $D_{\mathrm{KL}}(q \parallel p)$, is mode-seeking and is used in variational inference.
+
+<details markdown="1">
+<summary>Forward and reverse KL compared</summary>
+
+| Direction | Average taken over | Behaviour | Used in |
+| --- | --- | --- | --- |
+| Forward, $D_{\mathrm{KL}}(p \parallel q)$ | The data distribution $p$ | Mode-covering: $q$ spreads to cover every region where $p$ has mass | Maximum likelihood training |
+| Reverse, $D_{\mathrm{KL}}(q \parallel p)$ | The model distribution $q$ | Mode-seeking: $q$ concentrates on one region of $p$ | Variational inference, VAEs, the KL penalty in RLHF |
+
+For example, a single Gaussian fitted to data with two peaks covers both peaks under forward KL, and locks onto one peak under reverse KL.
+
+</details>
+
+**Example:** for $\mathbf{p} = [0.7 \enspace 0.2 \enspace 0.1]^\top$ and $\mathbf{q} = [0.4 \enspace 0.4 \enspace 0.2]^\top$, the entropy is $H(p) = 0.802$ nats and the cross-entropy is $H(p, q) = 0.986$ nats. Their difference is $D_{\mathrm{KL}}(p \parallel q) = 0.184$, while $D_{\mathrm{KL}}(q \parallel p) = 0.192$.
+
+**In ML:** the VAE objective contains a KL term, RLHF and DPO keep the fine-tuned model close to a reference model with a KL penalty, and knowledge distillation minimizes the KL divergence between the teacher's and the student's outputs.
 
 ## Interview questions
 
-<!-- Math rules for GitHub: inside answers, use $...$ inline and write a standalone equation on ONE line as $$...$$ (multi-line $$ and ```math blocks break here). Everywhere: never put a backslash before punctuation, because GitHub strips it; write \quad instead of \, or \; and \lbrace \rbrace instead of braces with backslashes. Don't glue inline math to a word or hyphen, keep math out of <summary> titles, and write } _ with a space (not }_) for a subscript after a closing brace, or GitHub may read two of them as italics. -->
+<!-- Math rules for GitHub: inside answers, use $...$ inline and write a standalone equation on ONE line as $$...$$ (multi-line $$ and ```math blocks break here). Everywhere: never put a backslash before punctuation, because GitHub strips it; write \quad instead of \, or \; and \lbrace \rbrace instead of braces with backslashes. Don't glue inline math to a word or hyphen, keep math out of <summary> titles, and write } _ with a space (not }_) for a subscript after a closing brace, or GitHub may read two of them as italics. Never put a matrix environment such as bmatrix in inline math, because GitHub leaves it raw; write it as a one-line $$...$$ display instead. -->
 
 <details markdown="1">
-<summary>Derive cross-entropy loss from maximum likelihood.</summary>
+<summary>Are uncorrelated random variables independent?</summary>
 
-Model each binary label as a Bernoulli random variable with predicted probability $\hat{p}_i$. The probability of the observed label is then $\hat{p}_i^{y_i} (1 - \hat{p}_i)^{1 - y_i}$, which equals $\hat{p}_i$ when the label is 1 and $1 - \hat{p}_i$ when the label is 0. If the samples are independent, the likelihood of the dataset is the product of these probabilities. Taking the negative logarithm turns the product into a sum:
+**No: zero covariance rules out only a linear relationship, while independence rules out every relationship.**
 
-$$-\log L = -\sum_{i=1}^{n} \left[ y_i \log \hat{p}_i + (1 - y_i) \log(1 - \hat{p}_i) \right]$$
-
-This expression is the binary cross-entropy, so minimizing the binary cross-entropy is the same as maximizing the likelihood. With $K$ classes and a softmax output, the same steps give the categorical cross-entropy, which is the negative log-probability of the correct class.
-
-</details>
-
-<details markdown="1">
-<summary>What is the difference between MLE and MAP, and how does L2 regularization relate to MAP?</summary>
-
-MLE chooses the parameters that make the observed data most probable. MAP chooses the parameters with the highest posterior probability, so its objective is the log-likelihood plus the log-prior. For linear regression with Gaussian noise of variance $\sigma^2$ and a Gaussian prior on the weights with variance $\tau^2$, the MAP objective becomes
-
-$$\min_{\mathbf{w}} \sum_{i=1}^{n} (y_i - \mathbf{x}_i^\top \mathbf{w})^2 + \frac{\sigma^2}{\tau^2} \lVert \mathbf{w} \rVert^2$$
-
-L2 regularization is therefore equivalent to a Gaussian prior, with penalty strength $\lambda = \sigma^2 / \tau^2$. A small $\tau$ means a narrow prior, which expresses a strong belief that the weights are close to zero, and it gives a large $\lambda$. A Laplace prior gives L1 regularization instead. When there is a large amount of data, the likelihood term outweighs the prior term, and the MAP estimate approaches the MLE.
-
-</details>
-
-<details markdown="1">
-<summary>What does KL divergence measure, and why is it not symmetric?</summary>
-
-KL divergence measures the additional average surprise, in bits or nats, that results from using a model distribution $q$ when the data actually comes from $p$. It equals the cross-entropy minus the entropy. It is always zero or positive, and it is zero only when the two distributions are equal. It is not symmetric because the average is taken under $p$. Regions where $p$ is large but $q$ is very small are therefore penalized heavily, while regions where $q$ is large but $p$ is small are penalized only weakly. For example, with $p = (0.7, 0.2, 0.1)$ and $q = (0.4, 0.4, 0.2)$, the two directions give 0.184 and 0.192 nats.
-
-</details>
-
-<details markdown="1">
-<summary>What is the difference between forward and reverse KL, and where is each used?</summary>
-
-Forward KL, $D_{\mathrm{KL}}(p \parallel q)$, averages over the true distribution $p$. It penalizes the model for assigning low probability to any region where the data has probability mass, so it is mode-covering: a single Gaussian fitted to data with two peaks spreads out to cover both peaks. Maximum likelihood training minimizes forward KL. Reverse KL, $D_{\mathrm{KL}}(q \parallel p)$, averages over the model distribution $q$. It penalizes the model for assigning probability to regions where the data has none, so it is mode-seeking: the same Gaussian concentrates on one of the two peaks. Variational inference, including the VAE objective, uses reverse KL. So does the KL penalty in RLHF, which averages over the model being trained and keeps it close to a reference model.
+- Independence implies zero covariance, because $\mathbb{E}[xy] = \mathbb{E}[x]\mathbb{E}[y]$ for independent variables.
+- The converse fails: if $x$ is uniform on $[-1, 1]$ and $y = x^2$, then $\text{Cov}[x, y] = \mathbb{E}[x^3] = 0$, although $y$ is determined by $x$.
+- For jointly Gaussian variables, zero covariance does imply independence.
 
 </details>
 
 <details markdown="1">
 <summary>Explain Bayes' rule with a concrete example.</summary>
 
-Consider a test that detects a condition in 99% of affected people, gives a false positive in 5% of unaffected people, and is used in a population where 1% of people have the condition. Given a positive result, Bayes' rule compares the probability of a true positive with the total probability of a positive result:
+**The posterior combines the prior with the evidence, so a rare condition stays unlikely even after a positive test.**
 
-$$P(\text{condition} \mid +) = \frac{0.99 \times 0.01}{0.99 \times 0.01 + 0.05 \times 0.99} \approx 0.17$$
+- Take a test with 90% detection and 5% false positives, for a condition that affects 1% of people.
 
-Therefore, only about 17% of positive results are true positives. The reason is that the condition is rare, so the false positives from the large unaffected group outnumber the true positives. The prior probability matters as much as the accuracy of the test. The same reasoning is used in sensor fusion, where a prior estimate of a track is combined with a new, noisy measurement.
+$$P(\text{condition} \mid +) = \frac{0.90 \times 0.01}{0.90 \times 0.01 + 0.05 \times 0.99} \approx 0.15$$
+
+- Only about 15% of positive results are correct, because the false positives from the large healthy group outnumber the true positives. Sensor fusion uses the same reasoning to combine a prior estimate with a noisy measurement.
+
+</details>
+
+<details markdown="1">
+<summary>Why does minimizing mean squared error correspond to maximum likelihood?</summary>
+
+**Mean squared error is the negative log-likelihood when the label has Gaussian noise with a fixed variance.**
+
+- With $y = \hat{y} + \epsilon$ and $\epsilon \sim \mathcal{N}(0, \sigma^2)$, the log-likelihood of one sample is $-(y - \hat{y})^2 / (2\sigma^2)$ plus a constant.
+- Summing over independent samples and dropping the constants leaves the sum of squared errors, so both objectives have the same minimum.
+- Laplace noise gives the absolute error instead, which is less sensitive to outliers.
+
+</details>
+
+<details markdown="1">
+<summary>Derive cross-entropy loss from maximum likelihood.</summary>
+
+**Cross-entropy is the negative log-likelihood of labels modelled as Bernoulli or categorical variables.**
+
+- The probability of one binary label is $\hat{p}_i^{y_i} (1 - \hat{p}_i)^{1 - y_i}$, which equals $\hat{p}_i$ for label 1 and $1 - \hat{p}_i$ for label 0.
+- For independent samples, the likelihood is the product, and its negative logarithm is the sum $-\sum_i [y_i \log \hat{p}_i + (1 - y_i) \log (1 - \hat{p}_i)]$.
+- With $K$ classes and a softmax, the same steps give $-\sum_i \log \hat{p} _{i, y_i}$, where $\hat{p} _{i, y_i}$ is the probability that the model gives to the true class $y_i$ of sample $i$.
+
+</details>
+
+<details markdown="1">
+<summary>Why use cross-entropy instead of mean squared error for classification?</summary>
+
+**Cross-entropy gives a strong gradient when the model is confidently wrong, while mean squared error through a sigmoid or softmax gives almost none.**
+
+- With a sigmoid output and cross-entropy, the gradient with respect to the logit is $\hat{p} - y$, which stays large when the prediction is wrong.
+- With mean squared error, the gradient contains the sigmoid's derivative $\hat{p}(1 - \hat{p})$, which is close to zero when the output saturates near 0 or 1, so a confidently wrong model learns slowly.
+- Cross-entropy is also the maximum-likelihood loss for a categorical label, and for logistic regression it is convex in the weights, while mean squared error through a sigmoid is not.
 
 </details>
 
 <details markdown="1">
 <summary>Why is the maximum-likelihood estimate of a Gaussian's variance biased?</summary>
 
-The estimate measures the deviations from the sample mean, and the sample mean is computed from the same data. The sum of squared deviations is smallest around the sample mean, so it is always smaller than or equal to the sum of squared deviations around the true mean. As a result, the estimate is systematically too small. Its expected value is $\frac{n-1}{n}\sigma^2$, so dividing by $n - 1$ instead of $n$ removes the bias; this is called Bessel's correction. The bias decreases as $n$ grows, so it is negligible for large datasets, but it is noticeable when statistics are computed over small batches.
+**It measures deviations from the sample mean instead of the true mean, and the sample mean minimizes the sum of squared deviations for that data, so the estimate is too small on average.**
+
+- The estimate is $\hat{\sigma}^2 = \frac{1}{n} \sum_i (x_i - \hat{\mu})^2$, with the sample mean $\hat{\mu} = \frac{1}{n} \sum_i x_i$.
+- Its expected value is $\frac{n-1}{n} \sigma^2$, and dividing by $n - 1$ instead (Bessel's correction) removes the bias.
+- The bias is negligible for large datasets, but noticeable for statistics computed over small batches.
 
 </details>
 
 <details markdown="1">
-<summary>Why do we maximize the log-likelihood instead of the likelihood?</summary>
+<summary>What is the difference between MLE and MAP, and how does L2 regularization relate to MAP?</summary>
 
-There are three reasons. First, the logarithm is an increasing function, so the log-likelihood has its maximum at the same parameters as the likelihood. Second, the logarithm turns a product over many samples into a sum, which is easier to differentiate and allows mini-batch training to average the losses of individual samples. Third, it avoids numerical underflow: the product of many probabilities smaller than one quickly becomes smaller than the smallest floating-point number and is rounded to zero, while the sum of their logarithms remains within the representable range.
+**MAP adds a log-prior to the log-likelihood, and a Gaussian prior on the weights gives L2 regularization.**
+
+- MLE maximizes the likelihood alone. MAP maximizes the posterior, which is proportional to the likelihood times the prior.
+- With Gaussian noise of variance $\sigma^2$ and a Gaussian prior of variance $\tau^2$, MAP is ridge regression with $\lambda = \sigma^2 / \tau^2$ for the sum of squared errors. A Laplace prior gives L1 regularization, which sets some weights to exactly zero.
+- With a large amount of data, the likelihood dominates and MAP approaches MLE.
+
+</details>
+
+<details markdown="1">
+<summary>What does KL divergence measure, why is it not symmetric, and where is each direction used?</summary>
+
+**KL divergence is the extra average surprise from using $q$ when the data comes from $p$, and it is asymmetric because the average is taken under $p$.**
+
+- It equals cross-entropy minus entropy, is never negative, and is zero only when $q = p$.
+- Forward KL penalizes $q$ for missing any region where $p$ has mass, so it is mode-covering. Maximum likelihood minimizes it.
+- Reverse KL penalizes $q$ for placing mass where $p$ has none, so it is mode-seeking. Variational inference, VAEs and the KL penalty in RLHF use it.
 
 </details>
 
 ## References
 
-- *Mathematics for Machine Learning* (Deisenroth, Faisal, Ong), chapters 6 and 8: probability and maximum likelihood, written for ML
-- *Pattern Recognition and Machine Learning* (Bishop), chapters 1–2: Bayes, Gaussians, MLE vs MAP
-- [Stanford CS229 lecture notes](https://cs229.stanford.edu/): probabilistic interpretation of least squares and generalized linear models
+- [*Mathematics for Machine Learning*](https://mml-book.github.io/) (Deisenroth, Faisal, Ong), chapters 6 and 8: a free book with chapters on probability, distributions and probabilistic modelling.
+- *Pattern Recognition and Machine Learning* (Bishop), chapters 1 and 2: the standard reference for probability distributions, maximum likelihood and Bayesian inference.
+- [Stanford CS229 lecture notes](https://cs229.stanford.edu/): the probabilistic interpretation of least squares and generalized linear models.
