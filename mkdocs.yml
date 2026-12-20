@@ -83,7 +83,6 @@ nav:
       - Optimization: 00-math/notes/optimization.md
   - "Phase 1: Classical ML":
       - Overview: 01-classical-ml/README.md
-      - Interview questions: 01-classical-ml/interview-qa.md
       - Linear regression: 01-classical-ml/notes/linear-regression.md
       - Logistic regression: 01-classical-ml/notes/logistic-regression.md
   - Templates:
