@@ -195,7 +195,7 @@ The loss is the categorical cross-entropy, the negative log-probability of the c
 
 ## Code
 
-[`logistic_regression.py`](../code/logistic_regression.py) implements the model with L2 regularization and gradient descent, and [`test_logistic_regression.py`](../code/test_logistic_regression.py) tests it.
+[`logistic_regression.py`](../code/logistic_regression.py) implements the model with L2 regularization and gradient descent in PyTorch, with the gradient written by hand, and contains its own tests.
 
 ```bash
 uv run python 01-classical-ml/code/logistic_regression.py   # add --save to rewrite the figure
@@ -213,7 +213,7 @@ w = w - lr * grad
 # loss:    mean(logaddexp(0, z) - y * z), which equals cross-entropy but never takes log(0)
 ```
 
-The tests check that the sigmoid stays finite at ±1000, the gradient against a numerical gradient, the fitted weights against scikit-learn with the same penalty (they agree to within $10^{-5}$), and that L2 keeps the weights bounded on separable data.
+The tests check that the sigmoid stays finite at ±1000 and matches `torch.sigmoid`, the loss against PyTorch's `binary_cross_entropy_with_logits`, the hand-written gradient against autograd, the fitted weights against scikit-learn with the same penalty (they agree to within $10^{-5}$), and that L2 keeps the weights bounded on separable data.
 
 **Results** on scikit-learn's breast cancer dataset (569 tumours, 30 standardized features, 426 for training and 143 for testing), after 2,000 steps of gradient descent:
 
