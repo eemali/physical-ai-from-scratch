@@ -8,6 +8,7 @@ dependencies = [
     "matplotlib>=3.11.2",
     "numpy>=2.5.5",
     "scikit-learn>=1.10.0",
+    "torch>=2.16.0",
 ]
 
 [dependency-groups]
@@ -30,3 +31,5 @@ select = ["E", "F", "I", "B", "UP"]
 
 [tool.pytest.ini_options]
 testpaths = ["00-math", "01-classical-ml"]
+# Tests live in the code files themselves, as test_ functions.
+python_files = ["*.py"]
