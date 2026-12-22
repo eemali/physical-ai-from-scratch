@@ -233,7 +233,7 @@ for x, y in loader:
     scheduler.step()
 ```
 
-[`optimizers.py`](../code/optimizers.py) implements gradient descent, momentum, Adam and the warmup-plus-cosine schedule from scratch, and compares them on the quadratic of section 1 with $\mathbf{H} = \text{diag}(1, 25)$, starting from $[-4 \enspace 2]^\top$.
+[`optimizers.py`](../code/optimizers.py) implements gradient descent, momentum, Adam and the warmup-plus-cosine schedule from scratch in PyTorch, with gradients from autograd, and compares them on the quadratic of section 1 with $\mathbf{H} = \text{diag}(1, 25)$, starting from $[-4 \enspace 2]^\top$. Its tests check each update rule against `torch.optim`.
 
 ```bash
 uv run python 00-math/code/optimizers.py   # add --save to rewrite the figures
