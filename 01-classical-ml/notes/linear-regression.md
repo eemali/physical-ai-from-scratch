@@ -67,7 +67,7 @@ $$
 
     Forming $\mathbf{X} _b^\top \mathbf{X} _b$ squares the condition number, and computing an inverse is slower and less accurate than solving. Libraries solve least squares from $\mathbf{X} _b$ itself with a QR decomposition or an SVD, as `torch.linalg.lstsq` does.
 
-**Example:** on 200 noisy samples with one feature, the closed form gives the weights $[-1.218 \enspace -0.932]^\top$, close to the true weights $[-1.171 \enspace -0.945]^\top$ used to generate the data, with an MSE of 0.262 (see [Code](#code)).
+**Example:** on 200 noisy samples with one feature, the closed form gives the weights $[-0.913 \enspace -0.330]^\top$, close to the true weights $[-0.909 \enspace -0.346]^\top$ used to generate the data, with an MSE of 0.256 (see [Code](#code)).
 
 ### 3. Gradient descent
 
@@ -94,7 +94,7 @@ $$
     | What can go wrong | Collinear features make the system singular or ill-conditioned | Divergence if the learning rate is too high, slow progress on unscaled features |
     | Settings to choose | None | Learning rate, number of iterations, batch size |
 
-**Example:** on the same data, gradient descent with a learning rate of 0.1 comes within 0.1% of the closed-form MSE after 20 iterations and reaches the same weights.
+**Example:** on the same data, gradient descent with a learning rate of 0.1 comes within 0.1% of the closed-form MSE after 19 iterations and reaches the same weights.
 
 **In ML:** gradient descent matters because most models have no closed form. Every neural network from Phase 2 onwards is trained this way.
 
@@ -146,7 +146,7 @@ The fitted weights and their uncertainty are only trustworthy when the assumptio
 
 ## Code
 
-[`linear_regression.py`](../code/linear_regression.py) implements both ways to fit, and [`test_linear_regression.py`](../code/test_linear_regression.py) tests them.
+[`linear_regression.py`](../code/linear_regression.py) implements both ways to fit in PyTorch, with the gradient written by hand, and contains its own tests.
 
 ```bash
 uv run python 01-classical-ml/code/linear_regression.py   # add --save to rewrite the figure
@@ -161,7 +161,7 @@ grad = (2.0 / len(y)) * add_bias(X).T @ residual    # features transposed, times
 w = w - lr * grad                                   # one descent step
 ```
 
-The tests check the closed form against scikit-learn, the gradient against a numerical gradient computed by finite differences, and that gradient descent reaches the same weights as the closed form.
+The tests check the closed form against scikit-learn, the hand-written gradient against autograd, and that gradient descent reaches the same weights as the closed form.
 
 ![Fitted lines from both methods, and the gradient descent loss curve](../assets/linear-regression-fit.png)
 
