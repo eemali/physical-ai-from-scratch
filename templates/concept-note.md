@@ -31,9 +31,9 @@ flowchart TD
 Minimal implementation or a link to it in `../code/`:
 
 ```python
-import numpy as np
+import torch
 
-def concept(x: np.ndarray) -> np.ndarray:
+def concept(x: torch.Tensor) -> torch.Tensor:
     ...
 ```
 
