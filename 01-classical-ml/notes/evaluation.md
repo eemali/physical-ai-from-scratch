@@ -97,13 +97,7 @@ where $P_k$ and $R_k$ are the precision and recall at the $k$-th threshold, from
 
 - **The best threshold follows from the cost of each type of error.**
 
-    If a false positive costs $c_{\text{FP}}$, a false negative costs $c_{\text{FN}}$ and the probability $p$ is calibrated, predicting positive has the expected cost $(1 - p) c_{\text{FP}}$ and predicting negative has the expected cost $p c_{\text{FN}}$. Predicting positive is cheaper when
-
-    $$
-    p \geq \frac{c_{\text{FP}}}{c_{\text{FP}} + c_{\text{FN}}}
-    $$
-
-    With equal costs the threshold is 0.5. If a missed defect costs nine times as much as a false alarm, the threshold is 0.1.
+    If a false positive costs $c_{\text{FP}}$, a false negative costs $c_{\text{FN}}$ and the probability $p$ is calibrated, predicting positive has the expected cost $(1 - p) c_{\text{FP}}$ and predicting negative has the expected cost $p c_{\text{FN}}$. Predicting positive is therefore cheaper when $p \geq c_{\text{FP}} / (c_{\text{FP}} + c_{\text{FN}})$. With equal costs the threshold is 0.5. If a missed defect costs nine times as much as a false alarm, the threshold is 0.1.
 
 - **Without known costs, choose the threshold on validation data to meet a requirement.**
 
