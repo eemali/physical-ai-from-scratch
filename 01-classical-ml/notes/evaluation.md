@@ -1,0 +1,330 @@
+# Evaluation and calibration
+
+**Phase:** 1 · **Code:** [`evaluation.py`](../code/evaluation.py) · **Related:** [logistic regression](logistic-regression.md), [linear regression](linear-regression.md), [probability](../../00-math/notes/probability.md)
+
+> [!NOTE]
+> A model is only as good as the way it is measured. This note covers the metrics computed from the confusion matrix, the ROC and precision–recall curves, how to choose a decision threshold, calibration, regression metrics, and how to split the data so that the measured score can be trusted.
+
+## Introduction
+
+- **Threshold metrics:** a classifier that outputs a score becomes a decision rule once a threshold is chosen. Accuracy, precision, recall and F1 describe that one decision rule.
+- **Ranking metrics:** the ROC and precision–recall curves describe every threshold at once, so they measure how well the scores rank positives above negatives.
+- **Calibration:** a separate question from ranking, namely whether a predicted probability of 0.8 is correct 80% of the time.
+- **Protocol:** every metric is only meaningful on data that the model and every choice made about it never saw.
+
+## Core
+
+### 1. Confusion matrix and metrics at one threshold
+
+At a fixed threshold, every prediction falls into one of four counts: true positives (TP), false positives (FP), false negatives (FN) and true negatives (TN). The common metrics are ratios of these counts:
+
+$$
+\text{accuracy} = \frac{TP + TN}{n}, \qquad \text{precision} = \frac{TP}{TP + FP}, \qquad \text{recall} = \frac{TP}{TP + FN}, \qquad F_1 = \frac{2 \cdot \text{precision} \cdot \text{recall}}{\text{precision} + \text{recall}}
+$$
+
+- **Accuracy is misleading when one class is rare.**
+
+    With 99% negative samples, a model that always predicts "negative" has 99% accuracy and finds no positives at all. Accuracy should always be compared with the majority-class baseline, and on imbalanced data the metrics of the rare class are more informative.
+
+- **Precision and recall answer different questions.**
+
+    Precision is the fraction of predicted positives that are correct, so it measures the cost of false alarms. Recall, also called the true positive rate or sensitivity, is the fraction of actual positives that are found, so it measures the cost of misses. Raising the threshold usually raises precision and lowers recall.
+
+- **F1 is high only when both precision and recall are high.**
+
+    The harmonic mean is dominated by the smaller of the two values: a precision of 1.0 with a recall of 0.1 gives an F1 of 0.18, while the arithmetic mean would be 0.55. F1 weights both errors equally, and the $F_\beta$ score weights recall $\beta$ times as much as precision.
+
+- **The false positive rate is measured on the negatives.**
+
+    The false positive rate is $FP / (FP + TN)$, and the specificity is $1 - \text{FPR}$. Both are computed only over the actual negatives, so they do not depend on how many positives there are.
+
+**Example:** on a test set with 5.9% positives, the logistic regression in [Code](#code) has an accuracy of 93.1%, which is lower than the 94.1% of always predicting "negative". Its precision of 0.42 and recall of 0.45 show what the model actually achieves on the rare class.
+
+### 2. ROC curve and AUC
+
+The ROC curve plots the true positive rate against the false positive rate as the threshold moves from the highest score to the lowest. A random ranking gives the diagonal, and a perfect ranking passes through the top-left corner. The area under the curve, AUC, summarizes it as one number:
+
+$$
+\text{AUC} = P\big( s(\mathbf{x}^+) > s(\mathbf{x}^-) \big)
+$$
+
+where $\mathbf{x}^+$ is a random positive, $\mathbf{x}^-$ is a random negative and $s$ is the model's score.
+
+- **AUC is the probability that a random positive is scored above a random negative.**
+
+    An AUC of 0.5 means the scores rank no better than chance, and an AUC of 1 means every positive is scored above every negative. Ties count as one half.
+
+<details markdown="1">
+<summary>Derivation of the ranking interpretation</summary>
+
+1. Sort the samples by score, from highest to lowest. Each negative moves the curve right by $1/N$, where $N$ is the number of negatives, and each positive moves it up by $1/P$, where $P$ is the number of positives.
+2. When the curve moves right for a negative $\mathbf{x}^-$, the height of the curve is the fraction of positives already passed, which is the fraction of positives scored above $\mathbf{x}^-$.
+3. The area is therefore the sum over the negatives of $\frac{1}{N}$ times that fraction, which is the average, over all positive–negative pairs, of the indicator that the positive is scored higher. That average is $P(s(\mathbf{x}^+) > s(\mathbf{x}^-))$.
+
+</details>
+
+- **AUC does not depend on the threshold, on the class balance or on calibration.**
+
+    It uses only the order of the scores, so any increasing transformation of the scores, such as the sigmoid or Platt scaling, leaves it unchanged. Both axes are rates within one class, so changing the fraction of positives does not change the curve.
+
+- **On rare positives, the ROC curve can look better than the model is.**
+
+    The false positive rate divides by the number of negatives. With 99,000 negatives, 1,000 false positives give an FPR of only 0.01, which looks excellent on the ROC curve, even if the same 1,000 false alarms outnumber the true positives.
+
+**Example:** the model in [Code](#code) has an AUC of 0.80 on the test set.
+
+### 3. Precision–recall curve and average precision
+
+The precision–recall curve plots precision against recall for every threshold. Average precision (AP) summarizes it as the sum of the precision at each threshold, weighted by the increase in recall:
+
+$$
+\text{AP} = \sum_k (R_k - R_{k-1}) P_k
+$$
+
+where $P_k$ and $R_k$ are the precision and recall at the $k$-th threshold, from the highest to the lowest.
+
+- **A random classifier has an AP equal to the fraction of positives, not 0.5.**
+
+    A random ranking has a precision equal to the positive rate at every threshold. On data with 1% positives, an AP of 0.3 is therefore thirty times better than chance, while an AUC of 0.8 says little about how many predicted positives are correct.
+
+- **Prefer the precision–recall curve when positives are rare and the positive predictions matter.**
+
+    Precision divides by the number of predicted positives, so it shows false alarms directly, whatever the number of negatives. Fraud detection, defect detection and rare-event detection in robotics are usually judged this way. The ROC curve is a fair choice when both classes matter equally or when the class balance will change after deployment.
+
+**Example:** the model in [Code](#code) has an AP of 0.43, compared with 0.059 for a random ranking.
+
+### 4. Choosing a threshold
+
+- **The best threshold follows from the cost of each type of error.**
+
+    If a false positive costs $c_{\text{FP}}$, a false negative costs $c_{\text{FN}}$ and the probability $p$ is calibrated, predicting positive has the expected cost $(1 - p) c_{\text{FP}}$ and predicting negative has the expected cost $p c_{\text{FN}}$. Predicting positive is cheaper when
+
+    $$
+    p \geq \frac{c_{\text{FP}}}{c_{\text{FP}} + c_{\text{FN}}}
+    $$
+
+    With equal costs the threshold is 0.5. If a missed defect costs nine times as much as a false alarm, the threshold is 0.1.
+
+- **Without known costs, choose the threshold on validation data to meet a requirement.**
+
+    Typical requirements are "the highest recall with a precision of at least 0.9" or "at most one false alarm per hour". The threshold is chosen on the validation set and then reported on the test set, never chosen on the test set.
+
+- **A change in the class balance changes the right threshold.**
+
+    If the positive rate in deployment differs from the training data, the calibrated probabilities change while the ranking does not, so the threshold has to be recomputed from validation data that matches deployment. In logistic regression, this shift moves only the bias, so the boundary moves parallel to itself (see [logistic regression](logistic-regression.md)).
+
+### 5. Calibration
+
+A model is calibrated when its predicted probabilities match the observed frequencies:
+
+$$
+P\big( y = 1 \mid \hat{p}(\mathbf{x}) = p \big) = p \quad \text{for every } p
+$$
+
+A reliability diagram groups the predictions into bins by predicted probability and plots the observed fraction of positives in each bin against the mean prediction. A calibrated model lies on the diagonal. The expected calibration error (ECE) and the Brier score summarize it:
+
+$$
+\text{ECE} = \sum_{b=1}^{B} \frac{n_b}{n} \big\lvert \bar{p} _b - \bar{y} _b \big\rvert, \qquad \text{Brier} = \frac{1}{n} \sum_{i=1}^{n} (p_i - y_i)^2
+$$
+
+where $n_b$ is the number of samples in bin $b$, $\bar{p} _b$ is their mean predicted probability and $\bar{y} _b$ is their observed fraction of positives.
+
+- **A model can rank well and still be badly calibrated.**
+
+    AUC measures only the order of the scores, while calibration measures their values. Doubling every logit keeps the AUC but makes the probabilities overconfident.
+
+- **Overfitting makes models overconfident.**
+
+    A model that fits its training data too closely pushes its training probabilities towards 0 and 1, and on new data those confident predictions are wrong more often than they claim. Large neural networks trained to low cross-entropy are typically overconfident for the same reason. Strong regularization has the opposite effect, pulling probabilities towards the middle, and re-weighting the classes shifts them.
+
+- **Platt scaling and temperature scaling fix calibration after training, without changing the ranking.**
+
+    Platt scaling fits two numbers $a$ and $b$ on a held-out set so that $\sigma(a z + b)$ has the lowest cross-entropy, where $z$ is the model's logit. Temperature scaling is the special case $b = 0$: it divides the logits by a temperature $T = 1/a$, and for several classes it divides all the logits by the same $T$ before the softmax. When $a > 0$, both are increasing functions of the logit, so the AUC and the accuracy at the matching threshold are unchanged. Isotonic regression is a more flexible alternative that needs more held-out data.
+
+- **ECE depends on the binning and hides errors in sparse bins.**
+
+    Each bin is weighted by its number of samples. On imbalanced data most predictions fall in the lowest bins, so a large gap at high probabilities, where few samples lie, barely changes the ECE. The Brier score needs no bins and mixes calibration with how well the model separates the classes.
+
+**Example:** the overfitted model in [Code](#code) is overconfident: Platt scaling fitted on a validation set gives $a = 0.29$, which shrinks its logits, and reduces the ECE on the test set from 0.053 to 0.011 and the Brier score from 0.056 to 0.043, with the same AUC.
+
+**In ML:** probabilities that are passed on to other components must be calibrated, for example a detector's confidence used by a tracker, a grasp-success probability used to choose between grasps, or the uncertainty that decides when a robot asks for help (Phases 6 to 8).
+
+### 6. Regression metrics
+
+| Metric | Formula | Notes |
+| --- | --- | --- |
+| MSE and RMSE | $\frac{1}{n} \sum_i (y_i - \hat{y} _i)^2$ and its square root | Minimized by predicting the conditional mean; large errors dominate. RMSE is in the units of $y$. |
+| MAE | $\frac{1}{n} \sum_i \lvert y_i - \hat{y} _i \rvert$ | Minimized by predicting the conditional median; less sensitive to outliers. |
+| $R^2$ | $1 - \frac{\sum_i (y_i - \hat{y} _i)^2}{\sum_i (y_i - \bar{y})^2}$ | The fraction of the variance explained, compared with always predicting the mean. It is negative for a model worse than that. |
+
+- **Report the metric that matches the cost of errors, and train with the matching loss.**
+
+    A model trained with MSE predicts the mean, which can be a poor choice when the errors that matter are rare and large, or when the target distribution has several modes. In robotics, an action that averages two valid modes, such as passing an obstacle on the left or on the right, can be invalid, which is why later phases use policies that model a whole distribution (Phase 6).
+
+### 7. Validation protocol
+
+- **The data is split three ways, and the test set is used once.**
+
+    The training set fits the weights, the validation set chooses the hyperparameters, the threshold and the calibration, and the test set gives the final estimate. Every decision made by looking at a set makes that set's score optimistic, so a test set used to choose between models stops measuring generalization.
+
+- **k-fold cross-validation gives a less noisy estimate on small datasets.**
+
+    The data is split into $k$ folds, the model is trained $k$ times with each fold held out once, and the $k$ scores are averaged. Their spread shows how much the score depends on the split. Stratified folds keep the class balance the same in every fold, which matters when a class is rare.
+
+- **Data leakage makes validation scores too good.**
+
+    Leakage is any information from the held-out data that reaches training. Common cases are preprocessing fitted on all the data, such as standardizing with the mean and standard deviation of the full dataset instead of the training set only, duplicates or near-duplicates across the split, and features that are only known after the outcome.
+
+- **The split must match how the model will be used.**
+
+    Samples that are not independent must stay together: all frames of one recording, all images of one patient or all episodes in one scene go to the same side of the split. Time series are split by time, training on the past and testing on the future. Splitting correlated frames at random puts near-copies in both sets and overstates the score, which is a common mistake with robot and driving data.
+
+### 8. Metrics in later phases
+
+These are defined here because they are built from the same counts, and are covered in their own phases:
+
+- **Intersection over union (IoU)** is the area of overlap between a predicted and a true box or mask, divided by the area of their union. A detection counts as a true positive when its IoU with an unmatched true object is above a threshold, often 0.5 (Phase 2).
+- **Mean average precision (mAP)** for object detection is the AP of each class, averaged over the classes, and in COCO also over IoU thresholds from 0.5 to 0.95 (Phase 2).
+- **Success rate** for a robot policy is the fraction of evaluation episodes that complete the task. It is a proportion estimated from few episodes, so it should be reported with its number of trials or a confidence interval: 8 successes in 10 trials has a 95% interval of roughly 0.49 to 0.94 (Phases 6 and 7).
+
+## Code
+
+[`evaluation.py`](../code/evaluation.py) computes the threshold metrics, the ROC and precision–recall curves with their areas, the Brier score, ECE and Platt scaling in PyTorch, and contains its own tests.
+
+```bash
+uv run python 01-classical-ml/code/evaluation.py   # add --save to rewrite the figure
+uv run pytest 01-classical-ml
+```
+
+The ROC and precision–recall curves come from one sort and two cumulative sums:
+
+```python
+order = torch.argsort(scores, descending=True)
+tps = torch.cumsum(y[order], 0)         # true positives above each threshold
+fps = torch.cumsum(1 - y[order], 0)     # false positives above each threshold
+tpr, fpr = tps / tps[-1], fps / fps[-1] # ROC curve (keep only the last index of tied scores)
+precision, recall = tps / (tps + fps), tpr
+```
+
+The tests check every metric against scikit-learn, including scores with ties, check that the AUC equals the fraction of positive–negative pairs that are ranked correctly, and check that Platt scaling reduces the ECE without changing the AUC.
+
+**Results.** The demo trains logistic regression without regularization on only 300 samples of a synthetic dataset with 40 features, 5.9% positives and 2% flipped labels, so that it overfits. Platt scaling is fitted on 5,000 validation samples, and every number is reported on 20,000 test samples:
+
+| Metric | Value | Reference |
+| --- | --- | --- |
+| Accuracy | 93.1% | 94.1% for always predicting "negative" |
+| Precision, recall, F1 at 0.5 | 0.42, 0.45, 0.43 | |
+| ROC-AUC | 0.80 | 0.5 for a random ranking |
+| Average precision | 0.43 | 0.059 for a random ranking |
+| ECE before and after Platt scaling | 0.053 and 0.011 | 0 for perfect calibration |
+| Brier score before and after Platt scaling | 0.056 and 0.043 | |
+
+![ROC curve, precision–recall curve, and reliability diagram before and after Platt scaling](../assets/evaluation.png)
+
+The ROC curve looks reasonable, while the precision–recall curve shows that precision is below 0.5 for most of the recall range. In the reliability diagram, the model before scaling predicts probabilities far above the observed frequencies. After Platt scaling, the low bins, which hold most of the samples, lie on the diagonal. The high bins hold few samples and remain off the diagonal, which barely affects the ECE, as section 5 explains.
+
+## Interview questions
+
+<!-- Math rules for GitHub: inside answers, use $...$ inline and write a standalone equation on ONE line as $$...$$ (multi-line $$ and ```math blocks break here). Everywhere: never put a backslash before punctuation, because GitHub strips it; write \quad instead of \, or \; and \lbrace \rbrace instead of braces with backslashes. Don't glue inline math to a word or hyphen, keep math out of <summary> titles, and write } _ with a space (not }_) for a subscript after a closing brace, or GitHub may read two of them as italics. Never put a matrix environment such as bmatrix in inline math, because GitHub leaves it raw; write it as a one-line $$...$$ display instead. -->
+
+<details markdown="1">
+<summary>Why is accuracy misleading on a dataset that is 99% negative, and what would you measure instead?</summary>
+
+**Always predicting "negative" already scores 99%, so accuracy says almost nothing about the rare class.**
+
+- Compare any accuracy with the majority-class baseline. A model can beat a weak baseline on accuracy while finding few positives, or even score below it while being useful.
+- Measure precision and recall on the positive class at the chosen threshold, and the precision–recall curve with average precision across thresholds, whose chance level is the positive rate of 0.01.
+- ROC-AUC is still useful for comparing rankings, but with many negatives a small false positive rate can hide a large number of false alarms.
+- Choose the final threshold from the cost of each error or from a requirement such as a minimum precision, on validation data.
+
+</details>
+
+<details markdown="1">
+<summary>What does ROC-AUC measure, and when would you use the precision–recall curve instead?</summary>
+
+**AUC is the probability that a random positive is scored above a random negative; the precision–recall curve is better when positives are rare and false alarms matter.**
+
+- AUC depends only on the ranking, so it ignores the threshold, the class balance and calibration. A random ranking scores 0.5.
+- The false positive rate divides by the number of negatives, so with many negatives a large number of false positives still gives a small rate and a good-looking ROC curve.
+- Precision divides by the number of predicted positives, so the precision–recall curve shows false alarms directly. A random ranking has an average precision equal to the positive rate.
+- Use the ROC curve when both classes matter equally or the class balance will change; use the precision–recall curve for rare-event detection.
+
+</details>
+
+<details markdown="1">
+<summary>How would you choose the decision threshold for a classifier?</summary>
+
+**From the costs of the two errors if they are known, otherwise from a requirement measured on validation data.**
+
+- With calibrated probabilities, predicting positive is cheaper when $p \geq c_{\text{FP}} / (c_{\text{FP}} + c_{\text{FN}})$. Equal costs give 0.5, and a miss that costs nine times as much as a false alarm gives 0.1.
+- Without known costs, pick the threshold that meets a requirement, such as a minimum precision or a maximum false alarm rate, on the validation set.
+- Report the result on the test set, and recompute the threshold if the class balance in deployment differs from the training data.
+
+</details>
+
+<details markdown="1">
+<summary>What does it mean for a classifier to be well calibrated, and how would you check it?</summary>
+
+**Among the samples given probability p, a fraction p is actually positive; a reliability diagram and the ECE check this on held-out data.**
+
+- The reliability diagram bins the predictions by probability and plots the observed fraction of positives against the mean prediction in each bin. A calibrated model lies on the diagonal.
+- The expected calibration error averages the gap between the two, weighted by the number of samples in each bin. The Brier score, the mean squared error of the probabilities, needs no bins.
+- Calibration is separate from ranking: doubling every logit keeps the AUC but makes the model overconfident.
+- ECE hides large gaps in bins with few samples, so look at the diagram and the bin counts, not only the number.
+
+</details>
+
+<details markdown="1">
+<summary>Your model is overconfident. How do you fix it without retraining?</summary>
+
+**Fit Platt scaling or temperature scaling on a held-out set; both rescale the logits without changing the ranking.**
+
+- Temperature scaling divides the logits by one number $T$, chosen to minimize the cross-entropy on the validation set. An overconfident model gets $T > 1$. For several classes, the same $T$ divides all the logits before the softmax.
+- Platt scaling fits $\sigma(a z + b)$, so it also corrects a shift in the probabilities. Isotonic regression is more flexible but needs more data.
+- Both are increasing functions of the logit, so AUC and the ranking are unchanged. The calibration set must be separate from the test set.
+- Overconfidence usually comes from overfitting, so stronger regularization, more data or early stopping also help, but they need retraining.
+
+</details>
+
+<details markdown="1">
+<summary>What is data leakage, and how have you seen it inflate results?</summary>
+
+**Leakage is information from the held-out data reaching training, which makes validation scores better than the deployed model will be.**
+
+- Preprocessing fitted on all the data, such as standardization statistics, feature selection or oversampling done before the split.
+- Correlated samples across the split: neighbouring frames of one recording, several images of one object or one patient, or duplicates. Split by recording, scene, patient or time instead.
+- Features that are only known after the outcome, or that encode the label indirectly, such as an identifier that correlates with the class.
+- Choosing hyperparameters or the threshold on the test set, which leaks the test set through the decisions.
+
+</details>
+
+<details markdown="1">
+<summary>How do k-fold and stratified cross-validation work, and when is random splitting wrong?</summary>
+
+**k-fold trains k times, holding out each fold once, and averages the scores; random splitting is wrong whenever samples are not independent.**
+
+- With $k$ folds, each sample is in the held-out fold exactly once, so all the data is used for both training and evaluation. The spread of the $k$ scores shows how much the result depends on the split.
+- Stratified folds keep the class proportions the same in every fold, which keeps the scores comparable when a class is rare.
+- Random splitting is wrong for time series, which must be split by time, and for grouped data such as frames of one driving sequence or episodes in one scene, which must be split by group.
+- Hyperparameters chosen by cross-validation still need a final untouched test set, or nested cross-validation.
+
+</details>
+
+<details markdown="1">
+<summary>A robot policy succeeds in 8 of 10 trials and another in 9 of 10. Is the second one better?</summary>
+
+**Not shown: with 10 trials each, the uncertainty in each success rate is far larger than the difference.**
+
+- A success rate from $n$ trials is a binomial proportion with a standard error of about $\sqrt{p(1 - p)/n}$, which is 0.13 for 8 of 10.
+- The 95% interval for 8 of 10 is roughly 0.49 to 0.94, and for 9 of 10 roughly 0.60 to 0.98, so the intervals overlap almost entirely.
+- Use more trials, the same set of initial conditions for both policies so that their results are paired, and report the number of trials with every success rate.
+
+</details>
+
+## References
+
+- *An Introduction to Statistical Learning* (James, Witten, Hastie, Tibshirani), sections 4.4 and 5.1 on classification error rates, the ROC curve and cross-validation.
+- [Davis and Goadrich, *The Relationship Between Precision–Recall and ROC Curves*](https://doi.org/10.1145/1143844.1143874) (2006): one curve dominates another in ROC space exactly when it does in precision–recall space, and the precision–recall view shows more on imbalanced data.
+- [Guo and others, *On Calibration of Modern Neural Networks*](https://arxiv.org/abs/1706.04599) (2017): deep networks are overconfident, and temperature scaling fixes it with one parameter.
+- [Niculescu-Mizil and Caruana, *Predicting Good Probabilities with Supervised Learning*](https://www.cs.cornell.edu/~alexn/papers/calibration.icml05.crc.rev3.pdf) (2005): which models are miscalibrated, and Platt scaling compared with isotonic regression.
+- [scikit-learn user guide on model evaluation](https://scikit-learn.org/stable/modules/model_evaluation.html): definitions of every metric used here, including the step-wise average precision.
