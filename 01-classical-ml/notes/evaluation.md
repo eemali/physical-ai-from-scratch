@@ -16,29 +16,50 @@
 
 ### 1. Confusion matrix and metrics at one threshold
 
-At a fixed threshold, every prediction falls into one of four counts: true positives (TP), false positives (FP), false negatives (FN) and true negatives (TN). The common metrics are ratios of these counts:
+A classifier outputs a score $s(\mathbf{x})$, and a threshold $t$ turns it into a label: $\hat{y} = 1$ when $s(\mathbf{x}) \geq t$ and $\hat{y} = 0$ otherwise. Comparing the predicted label with the true label gives four possible outcomes, and counting them over the dataset gives the confusion matrix:
 
-$$
-\text{accuracy} = \frac{TP + TN}{n}, \qquad \text{precision} = \frac{TP}{TP + FP}, \qquad \text{recall} = \frac{TP}{TP + FN}, \qquad F_1 = \frac{2 \cdot \text{precision} \cdot \text{recall}}{\text{precision} + \text{recall}}
-$$
+| | Predicted positive ($\hat{y} = 1$) | Predicted negative ($\hat{y} = 0$) | Row total |
+| --- | --- | --- | --- |
+| **Actually positive** ($y = 1$) | True positives, TP | False negatives, FN | $P = TP + FN$ |
+| **Actually negative** ($y = 0$) | False positives, FP | True negatives, TN | $N = FP + TN$ |
+
+The first word says whether the prediction was right (true) or wrong (false), and the second word says what was predicted. Every sample falls into exactly one cell, so the four counts add up to the number of samples, $n = TP + FP + FN + TN$. The correct predictions lie on the diagonal (TP and TN), and the two kinds of error lie off it: a false positive is a false alarm, and a false negative is a miss.
+
+Every metric at one threshold is a ratio of these counts. What a metric divides by decides which question it answers:
+
+| Metric | Formula | Divides by | Question it answers |
+| --- | --- | --- | --- |
+| Accuracy | $\frac{TP + TN}{n}$ | All samples | What fraction of all predictions is correct? |
+| Precision | $\frac{TP}{TP + FP}$ | Predicted positives (column) | Of the samples flagged as positive, what fraction is positive? |
+| Recall, also called true positive rate or sensitivity | $\frac{TP}{TP + FN}$ | Actual positives (row) | Of the actual positives, what fraction is found? |
+| Specificity, also called true negative rate | $\frac{TN}{TN + FP}$ | Actual negatives (row) | Of the actual negatives, what fraction is correctly left alone? |
+| False positive rate | $\frac{FP}{FP + TN} = 1 - \text{specificity}$ | Actual negatives (row) | Of the actual negatives, what fraction raises a false alarm? |
+| $F_1$ | $\frac{2 \cdot \text{precision} \cdot \text{recall}}{\text{precision} + \text{recall}} = \frac{2 TP}{2 TP + FP + FN}$ | | How good is the balance between precision and recall? |
 
 - **Accuracy is misleading when one class is rare.**
 
-    With 99% negative samples, a model that always predicts "negative" has 99% accuracy and finds no positives at all. Accuracy should always be compared with the majority-class baseline, and on imbalanced data the metrics of the rare class are more informative.
+    Let $\pi = P/n$ be the fraction of positive samples. The true positives are the positives that are found, $TP = \pi n \cdot \text{recall}$, and the true negatives are the negatives that are left alone, $TN = (1 - \pi) n \cdot \text{specificity}$. Dividing their sum by $n$ shows that accuracy is a weighted average of the two per-class rates, with each class weighted by its size: accuracy $= \pi \cdot \text{recall} + (1 - \pi) \cdot \text{specificity}$. With 99% negative samples, a model that always predicts "negative" has recall 0 and specificity 1, so it reaches 99% accuracy and finds no positives at all. Accuracy should always be compared with the majority-class baseline $1 - \pi$, and on imbalanced data the metrics of the rare class are more informative.
 
 - **Precision and recall answer different questions.**
 
-    Precision is the fraction of predicted positives that are correct, so it measures the cost of false alarms. Recall, also called the true positive rate or sensitivity, is the fraction of actual positives that are found, so it measures the cost of misses. Raising the threshold usually raises precision and lowers recall.
+    Precision looks at what the model flagged and measures the cost of false alarms. Recall looks at what actually exists and measures the cost of misses. Raising the threshold flags fewer samples, which usually raises precision and lowers recall.
+
+- **Rates computed within one row do not depend on the class balance, but precision does.**
+
+    Recall, specificity and the false positive rate each divide by one row, that is, by one true class, so they stay the same if the number of negatives doubles. Precision divides by a column, which mixes both classes: doubling the negatives roughly doubles FP and lowers precision, even though the model has not changed.
 
 - **F1 is high only when both precision and recall are high.**
 
-    The harmonic mean is dominated by the smaller of the two values: a precision of 1.0 with a recall of 0.1 gives an F1 of 0.18, while the arithmetic mean would be 0.55. F1 weights both errors equally, and the $F_\beta$ score weights recall $\beta$ times as much as precision.
+    The harmonic mean is dominated by the smaller of the two values: a precision of 1.0 with a recall of 0.1 gives an F1 of 0.18, while the arithmetic mean would be 0.55. The count form $2TP/(2TP + FP + FN)$ shows that F1 ignores the true negatives, which suits problems where the negatives are many and uninteresting. The $F_\beta$ score weights recall $\beta$ times as much as precision.
 
-- **The false positive rate is measured on the negatives.**
+**Example:** the test set of the model in [Code](#code) has 20,000 samples, of which 1,175 are positive ($\pi = 0.059$). At the threshold 0.5, the counts are:
 
-    The false positive rate is $FP / (FP + TN)$, and the specificity is $1 - \text{FPR}$. Both are computed only over the actual negatives, so they do not depend on how many positives there are.
+| | Predicted positive | Predicted negative | Row total |
+| --- | --- | --- | --- |
+| **Actually positive** | TP = 523 | FN = 652 | 1,175 |
+| **Actually negative** | FP = 723 | TN = 18,102 | 18,825 |
 
-**Example:** on a test set with 5.9% positives, the logistic regression in [Code](#code) has an accuracy of 93.1%, which is lower than the 94.1% of always predicting "negative". Its precision of 0.42 and recall of 0.45 show what the model actually achieves on the rare class.
+The accuracy is $(523 + 18{,}102)/20{,}000 = 0.931$, below the $18{,}825/20{,}000 = 0.941$ of always predicting "negative". The recall is $523/1{,}175 = 0.45$ and the specificity is $18{,}102/18{,}825 = 0.96$, so the weighted average $0.059 \cdot 0.45 + 0.941 \cdot 0.96 = 0.931$ is almost entirely the specificity term. The precision is $523/(523 + 723) = 0.42$: fewer than half of the flagged samples are positive.
 
 ### 2. ROC curve and AUC
 
