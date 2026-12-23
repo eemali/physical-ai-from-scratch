@@ -50,7 +50,13 @@ Every metric at one threshold is a ratio of these counts. What a metric divides 
 
 - **F1 is high only when both precision and recall are high.**
 
-    The harmonic mean is dominated by the smaller of the two values: a precision of 1.0 with a recall of 0.1 gives an F1 of 0.18, while the arithmetic mean would be 0.55. The count form $2TP/(2TP + FP + FN)$ shows that F1 ignores the true negatives, which suits problems where the negatives are many and uninteresting. The $F_\beta$ score weights recall $\beta$ times as much as precision.
+    The harmonic mean is dominated by the smaller of the two values: a precision of 1.0 with a recall of 0.1 gives an F1 of 0.18, while the arithmetic mean would be 0.55. The count form $2TP/(2TP + FP + FN)$ shows that F1 ignores the true negatives, which suits problems where the negatives are many and uninteresting.
+
+- **The $F_\beta$ score shifts the weight between precision and recall.**
+
+    $F_1$ is the harmonic mean with equal weights, $1/F_1 = \frac{1}{2} \cdot \frac{1}{\text{precision}} + \frac{1}{2} \cdot \frac{1}{\text{recall}}$. $F_\beta$ is the weighted harmonic mean that puts $\beta^2$ times as much weight on recall as on precision: $1/F_\beta = \frac{1}{1 + \beta^2} \cdot \frac{1}{\text{precision}} + \frac{\beta^2}{1 + \beta^2} \cdot \frac{1}{\text{recall}}$. Solving for $F_\beta$ gives $F_\beta = \frac{(1 + \beta^2) \cdot \text{precision} \cdot \text{recall}}{\beta^2 \cdot \text{precision} + \text{recall}}$, and in counts $F_\beta = \frac{(1 + \beta^2) TP}{(1 + \beta^2) TP + \beta^2 FN + FP}$, so each miss lowers the score as much as $\beta^2$ false alarms. $F_2$ favors recall, for problems where a miss is expensive, such as detecting defects or pedestrians. $F_{0.5}$ favors precision, for problems where a false alarm is expensive, such as automatic alerts.
+
+    **Example:** a model with precision 1.0 and recall 0.1 and a model with precision 0.1 and recall 1.0 both have $F_1 = 0.18$. $F_2$ is 0.12 for the first and 0.36 for the second, and $F_{0.5}$ is the reverse.
 
 **Example:** the test set of the model in [Code](#code) has 20,000 samples, of which 1,175 are positive ($\pi = 0.059$). At the threshold 0.5, the counts are:
 
