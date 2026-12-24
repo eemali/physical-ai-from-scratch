@@ -312,10 +312,51 @@ where $e = y - \hat{y}$. The Huber loss behaves like MSE for small errors and li
 #### R²
 
 $$
-R^2 = 1 - \frac{\sum_i (y_i - \hat{y} _i)^2}{\sum_i (y_i - \bar{y})^2} = 1 - \frac{\text{MSE}}{\text{Var}(y)}
+R^2 = 1 - \frac{\text{SS}_{\text{res}}}{\text{SS}_{\text{tot}}} = 1 - \frac{\text{MSE}}{\text{Var}(y)}, \qquad \text{SS}_{\text{res}} = \sum_i (y_i - \hat{y} _i)^2, \quad \text{SS}_{\text{tot}} = \sum_i (y_i - \bar{y})^2
 $$
 
-$R^2$ compares the model with always predicting the mean $\bar{y}$, which scores 0. A perfect model scores 1, and a model worse than the mean scores below 0. For least squares with a bias, on its training data, each deviation splits as $y_i - \bar{y} = (\hat{y} _i - \bar{y}) + (y_i - \hat{y} _i)$ and the squared parts add up, so $R^2$ is the share of the variance of $y$ that the model explains. $R^2$ has no units and grows with the spread of the targets, so report RMSE or MAE alongside it.
+$R^2$ compares the model with always predicting the mean $\bar{y}$: a perfect model scores 1, predicting the mean scores 0, and a model worse than the mean scores below 0. Its reading as "the fraction of the variance explained" follows in three steps.
+
+**Step 1: split each target's deviation from the mean.** For each sample:
+
+$$
+\underbrace{y_i - \bar{y}}_{\text{distance from the mean}} = \underbrace{(\hat{y} _i - \bar{y})}_{\text{part the model predicts}} + \underbrace{(y_i - \hat{y} _i)}_{\text{residual}}
+$$
+
+The model explains the part of the deviation that its prediction reproduces, and the residual is what it does not explain.
+
+**Step 2: square and sum, and the parts add up.** For least squares with a bias, on its training data:
+
+$$
+\sum_i (y_i - \bar{y})^2 = \sum_i (\hat{y} _i - \bar{y})^2 + \sum_i (y_i - \hat{y} _i)^2, \qquad \text{SS}_{\text{tot}} = \text{SS}_{\text{reg}} + \text{SS}_{\text{res}}
+$$
+
+The cross term $2 \sum_i (\hat{y} _i - \bar{y})(y_i - \hat{y} _i)$ is zero because least squares makes the residuals orthogonal to every column of the design matrix, including the column of ones, and therefore to the predictions. This is the projection picture of [linear regression](linear-regression.md): $\hat{\mathbf{y}}$ is the projection of $\mathbf{y}$, the residual is perpendicular to it, and the squared lengths add up like Pythagoras.
+
+**Step 3: divide by the total.** The two parts become shares that sum to 1:
+
+$$
+1 = \underbrace{\frac{\text{SS}_{\text{reg}}}{\text{SS}_{\text{tot}}}}_{\text{explained share}} + \underbrace{\frac{\text{SS}_{\text{res}}}{\text{SS}_{\text{tot}}}}_{\text{unexplained share}} \quad \Rightarrow \quad R^2 = \frac{\text{SS}_{\text{reg}}}{\text{SS}_{\text{tot}}}
+$$
+
+**Example:** for the inputs $x = 1, 2, 3, 4$ and the targets $y = 3, 6, 6, 9$, with mean $\bar{y} = 6$, the least-squares line is $\hat{y} = 1.5 + 1.8x$:
+
+| $x$ | $y$ | $\hat{y}$ | $y - \bar{y}$ | $\hat{y} - \bar{y}$ (explained) | $y - \hat{y}$ (residual) |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 3 | 3.3 | −3 | −2.7 | −0.3 |
+| 2 | 6 | 5.1 | 0 | −0.9 | 0.9 |
+| 3 | 6 | 6.9 | 0 | 0.9 | −0.9 |
+| 4 | 9 | 8.7 | 3 | 2.7 | 0.3 |
+
+Squaring and summing each column gives $\text{SS}_{\text{tot}} = 18$, $\text{SS}_{\text{reg}} = 16.2$ and $\text{SS}_{\text{res}} = 1.8$, and indeed $16.2 + 1.8 = 18$. The line explains $16.2/18 = 90\%$ of the variation and leaves 10% unexplained, so $R^2 = 0.9$.
+
+- **On test data, $R^2$ is a relative error, not a share.**
+
+    On test data, or for a model not fitted by least squares with a bias, the cross term is generally not zero and the parts do not add up. $R^2 = 1 - \text{SS}_{\text{res}} / \text{SS}_{\text{tot}}$ is then the model's squared error relative to predicting the mean, which is why it can be negative.
+
+- **$R^2$ has no units and grows with the spread of the targets.**
+
+    It cannot be compared across datasets and does not say whether the errors are small enough for the task, so report RMSE or MAE alongside it.
 
 - **Report the metric that matches the cost of errors, and train with the matching loss.**
 
