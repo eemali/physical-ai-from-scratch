@@ -357,11 +357,11 @@ Squaring and summing each column gives $\text{SS} _{\text{tot}} = 18$, $\text{SS
 
     It cannot be compared across datasets and does not say whether the errors are small enough for the task, so report RMSE or MAE alongside it.
 
-- **Report the metric that matches the cost of errors, and train with the matching loss.**
-
-    A model trained with MSE predicts the mean, which can be a poor choice when the errors that matter are rare and large, or when the target distribution has several modes. In robotics, an action that averages two valid modes, such as passing an obstacle on the left or on the right, can be invalid, which is why later phases use policies that model a whole distribution (Phase 6).
+**In ML:** choose the metric by what errors cost in the task, and train with the loss that matches it. A model trained with MSE predicts the average, which fails when there are several correct answers: a robot can pass an obstacle on the left or on the right, but the average of the two drives straight into it. This is why later phases use policies that predict all the possible actions instead of their average (Phase 6).
 
 ### 7. Validation protocol
+
+A common split is 70% training, 15% validation and 15% test. With very large datasets the validation and test sets can be much smaller fractions, because a few thousand samples already estimate a metric precisely.
 
 - **The data is split three ways, and the test set is used once.**
 
@@ -369,7 +369,9 @@ Squaring and summing each column gives $\text{SS} _{\text{tot}} = 18$, $\text{SS
 
 - **k-fold cross-validation gives a less noisy estimate on small datasets.**
 
-    The data is split into $k$ folds, the model is trained $k$ times with each fold held out once, and the $k$ scores are averaged. Their spread shows how much the score depends on the split. Stratified folds keep the class balance the same in every fold, which matters when a class is rare.
+    The data is split into $k$ folds, usually 5 or 10, the model is trained $k$ times with each fold held out once, and the result is reported as the mean and standard deviation of the $k$ scores. The spread shows how much the score depends on the split. Stratified folds keep the class balance the same in every fold, which matters when a class is rare. Cross-validation costs $k$ trainings, and once it has chosen the hyperparameters, the final model is trained once on all the data.
+
+    ![5-fold cross-validation: five training runs, each holding out a different fold and giving one score](../assets/kfold.png)
 
 - **Data leakage makes validation scores too good.**
 
