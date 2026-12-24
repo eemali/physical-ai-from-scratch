@@ -132,9 +132,9 @@ $$
 
 2. **Lagrangian and dual function.** Each constraint gets a multiplier $\alpha_i \geq 0$, and the dual function is the minimum of the Lagrangian over $\mathbf{w}$ and $b$, without constraints:
 
-$$L(\mathbf{w}, b, \boldsymbol{\alpha}) = \frac{1}{2} \lVert \mathbf{w} \rVert^2 - \sum_i \alpha_i \big( y_i (\mathbf{w}^\top \mathbf{x} _i + b) - 1 \big), \qquad q(\boldsymbol{\alpha}) = \min_{\mathbf{w}, b} L(\mathbf{w}, b, \boldsymbol{\alpha})$$
+$$L(\mathbf{w}, b, \boldsymbol{\alpha}) = \frac{1}{2} \lVert \mathbf{w} \rVert^2 - \sum_i \alpha_i \big( y_i (\mathbf{w}^\top \mathbf{x} _i + b) - 1 \big), \qquad q(\boldsymbol{\alpha}) = \min _{\mathbf{w}, b} L(\mathbf{w}, b, \boldsymbol{\alpha})$$
 
-3. **Lower bound.** At the primal optimum every $g_i \geq 0$, so the penalty terms can only lower $L$, and $q(\boldsymbol{\alpha}) \leq \frac{1}{2} \lVert \mathbf{w}^* \rVert^2$ for every $\boldsymbol{\alpha} \geq 0$. The dual problem looks for the highest lower bound, $\max_{\boldsymbol{\alpha} \geq 0} q(\boldsymbol{\alpha})$. The SVM is convex with linear constraints, so this bound is exact: the dual's maximum equals the primal's minimum.
+3. **Lower bound.** At the primal optimum every $g_i \geq 0$, so the penalty terms can only lower $L$, and $q(\boldsymbol{\alpha}) \leq \frac{1}{2} \lVert \mathbf{w}^\star \rVert^2$ for every $\boldsymbol{\alpha} \geq 0$. The dual problem looks for the highest lower bound, $\max _{\boldsymbol{\alpha} \geq 0} q(\boldsymbol{\alpha})$. The SVM is convex with linear constraints, so this bound is exact: the dual's maximum equals the primal's minimum.
 
 4. **Computing the dual function.** Setting the derivatives of $L$ to zero gives $\mathbf{w} = \sum_i \alpha_i y_i \mathbf{x} _i$ from $\mathbf{w}$, and $\sum_i \alpha_i y_i = 0$ from $b$. Without the second condition, $L$ would be linear in $b$ and $q$ would be $-\infty$, so it becomes a constraint of the dual. Substituting $\mathbf{w}$, the term $\frac{1}{2} \lVert \mathbf{w} \rVert^2$ becomes $\frac{1}{2} \sum_i \sum_j \alpha_i \alpha_j y_i y_j \mathbf{x} _i^\top \mathbf{x} _j$, the term $\sum_i \alpha_i y_i \mathbf{w}^\top \mathbf{x} _i$ becomes the full double sum, and the bias term vanishes:
 
@@ -144,9 +144,9 @@ $$q(\boldsymbol{\alpha}) = \sum_i \alpha_i - \frac{1}{2} \sum_i \sum_j \alpha_i 
 
 6. **Which constraints are active.** At the optimum, the lower bound of step 3 can be written as a chain:
 
-$$q(\boldsymbol{\alpha}^*) \leq L(\mathbf{w}^*, b^*, \boldsymbol{\alpha}^*) = \frac{1}{2} \lVert \mathbf{w}^* \rVert^2 - \sum_i \alpha_i^* g_i \leq \frac{1}{2} \lVert \mathbf{w}^* \rVert^2$$
+$$q(\boldsymbol{\alpha}^\star) \leq L(\mathbf{w}^\star, b^\star, \boldsymbol{\alpha}^\star) = \frac{1}{2} \lVert \mathbf{w}^\star \rVert^2 - \sum_i \alpha_i^\star g_i \leq \frac{1}{2} \lVert \mathbf{w}^\star \rVert^2$$
 
-The dual's maximum equals the primal's minimum, so the chain starts and ends with the same value, and both inequalities are equalities. The second one gives $\sum_i \alpha_i^* g_i = 0$. Each term is a product of two non-negative numbers, so the sum is zero only if every term is zero: $\alpha_i^* g_i = 0$ for every sample. This is complementary slackness. A sample beyond its margin line has $g_i > 0$, so its $\alpha_i^*$ must be zero, and it has no effect on $\mathbf{w}$. Only a sample on its margin line, with $g_i = 0$, can have $\alpha_i^* > 0$.
+The dual's maximum equals the primal's minimum, so the chain starts and ends with the same value, and both inequalities are equalities. The second one gives $\sum_i \alpha_i^\star g_i = 0$. Each term is a product of two non-negative numbers, so the sum is zero only if every term is zero: $\alpha_i^\star g_i = 0$ for every sample. This is complementary slackness. A sample beyond its margin line has $g_i > 0$, so its $\alpha_i^\star$ must be zero, and it has no effect on $\mathbf{w}$. Only a sample on its margin line, with $g_i = 0$, can have $\alpha_i^\star > 0$.
 
 7. **Soft margin.** The slack constraints $\xi_i \geq 0$ get multipliers $\mu_i \geq 0$. Setting the derivative with respect to $\xi_i$ to zero gives $C - \alpha_i - \mu_i = 0$, so $\alpha_i \leq C$, and the terms in $\xi_i$ cancel. The dual is the same, with the added bound $0 \leq \alpha_i \leq C$.
 
