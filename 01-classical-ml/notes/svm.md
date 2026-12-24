@@ -78,7 +78,7 @@ $$
 
 - **The weights are a weighted sum of the support vectors.**
 
-    The solution is $\mathbf{w} = \sum_i \alpha_i y_i \mathbf{x} _i$, and $\alpha_i > 0$ only for the support vectors, so the prediction is $f(\mathbf{x}) = \sum_{i \in \text{SV}} \alpha_i y_i \mathbf{x} _i^\top \mathbf{x} + b$.
+    The solution is $\mathbf{w} = \sum_i \alpha_i y_i \mathbf{x} _i$, and $\alpha_i > 0$ only for the support vectors, so the prediction is $f(\mathbf{x}) = \sum _{i \in \text{SV}} \alpha_i y_i \mathbf{x} _i^\top \mathbf{x} + b$.
 
 - **The dual uses the data only through dot products.**
 
