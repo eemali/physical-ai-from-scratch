@@ -30,7 +30,7 @@ Every metric at one threshold is a ratio of these counts. What a metric divides 
 | Metric | Formula | Divides by | Question it answers |
 | --- | --- | --- | --- |
 | Accuracy | $\frac{TP + TN}{n}$ | All samples | What fraction of all predictions is correct? |
-| Precision | $\frac{TP}{TP + FP}$ | Predicted positives (column) | Of the samples flagged as positive, what fraction is positive? |
+| Precision | $\frac{TP}{TP + FP}$ | Predicted positives (column) | Of the samples predicted as positive, what fraction is actually positive? |
 | Recall, also called true positive rate or sensitivity | $\frac{TP}{TP + FN}$ | Actual positives (row) | Of the actual positives, what fraction is found? |
 | Specificity, also called true negative rate | $\frac{TN}{TN + FP}$ | Actual negatives (row) | Of the actual negatives, what fraction is correctly left alone? |
 | False positive rate | $\frac{FP}{FP + TN} = 1 - \text{specificity}$ | Actual negatives (row) | Of the actual negatives, what fraction raises a false alarm? |
@@ -42,7 +42,7 @@ Every metric at one threshold is a ratio of these counts. What a metric divides 
 
 - **Precision and recall answer different questions.**
 
-    Precision looks at what the model flagged and measures the cost of false alarms. Recall looks at what actually exists and measures the cost of misses. Raising the threshold flags fewer samples, which usually raises precision and lowers recall.
+    Precision looks at the samples predicted as positive and measures the cost of false alarms. Recall looks at the samples that are actually positive and measures the cost of misses. Raising the threshold predicts fewer samples as positive, which usually raises precision and lowers recall.
 
 - **Rates computed within one row do not depend on the class balance, but precision does.**
 
@@ -65,38 +65,87 @@ Every metric at one threshold is a ratio of these counts. What a metric divides 
 | **Actually positive** | TP = 523 | FN = 652 | 1,175 |
 | **Actually negative** | FP = 723 | TN = 18,102 | 18,825 |
 
-The accuracy is $(523 + 18{,}102)/20{,}000 = 0.931$, below the $18{,}825/20{,}000 = 0.941$ of always predicting "negative". The recall is $523/1{,}175 = 0.45$ and the specificity is $18{,}102/18{,}825 = 0.96$, so the weighted average $0.059 \cdot 0.45 + 0.941 \cdot 0.96 = 0.931$ is almost entirely the specificity term. The precision is $523/(523 + 723) = 0.42$: fewer than half of the flagged samples are positive.
+The accuracy is $(523 + 18{,}102)/20{,}000 = 0.931$, below the $18{,}825/20{,}000 = 0.941$ of always predicting "negative". The recall is $523/1{,}175 = 0.45$ and the specificity is $18{,}102/18{,}825 = 0.96$, so the weighted average $0.059 \cdot 0.45 + 0.941 \cdot 0.96 = 0.931$ is almost entirely the specificity term. The model predicts "positive" for $523 + 723 = 1{,}246$ samples, of which only the 523 true positives are actually positive, so the precision is $523/1{,}246 = 0.42$. Fewer than half of the positive predictions are correct: there are $723/523 = 1.4$ false alarms for every true positive.
 
 ### 2. ROC curve and AUC
 
-The ROC curve plots the true positive rate against the false positive rate as the threshold moves from the highest score to the lowest. A random ranking gives the diagonal, and a perfect ranking passes through the top-left corner. The area under the curve, AUC, summarizes it as one number:
+The ROC (receiver operating characteristic) curve shows how well the scores rank positives above negatives, at every threshold at once. The name comes from radar, where it plotted the probability of detection against the probability of false alarm over all detection thresholds. It is built in three steps.
+
+**Step 1: sort the samples by score.** A good model puts most positives near the top of the sorted list and most negatives near the bottom. As a running example, take 10 test samples, 4 positive (P) and 6 negative (N):
+
+| Rank | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Score | 0.95 | 0.90 | 0.80 | 0.70 | 0.60 | 0.50 | 0.40 | 0.30 | 0.20 | 0.10 |
+| True label | P | P | N | P | N | N | P | N | N | N |
+
+**Step 2: every cut of the sorted list is one threshold.** A threshold predicts "positive" for every sample above the cut and "negative" for every sample below it. Each cut gives two rates, each computed within one true class:
 
 $$
-\text{AUC} = P\big( s(\mathbf{x}^+) > s(\mathbf{x}^-) \big)
+\text{TPR} = \frac{TP}{P}, \qquad \text{FPR} = \frac{FP}{N}
 $$
 
-where $\mathbf{x}^+$ is a random positive, $\mathbf{x}^-$ is a random negative and $s$ is the model's score.
+The true positive rate (the recall) is the fraction of positives above the cut, and the false positive rate is the fraction of negatives above the cut. The ROC curve is the set of points $(\text{FPR}, \text{TPR})$ over all cuts.
+
+**Step 3: moving the cut down traces the curve.** Starting above rank 1, where nothing is predicted positive, the cut moves down one sample at a time:
+
+| Cut below rank | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Sample passed | | P | P | N | P | N | N | P | N | N | N |
+| TP, FP | 0, 0 | 1, 0 | 2, 0 | 2, 1 | 3, 1 | 3, 2 | 3, 3 | 4, 3 | 4, 4 | 4, 5 | 4, 6 |
+| TPR = TP/4 | 0 | 0.25 | 0.50 | 0.50 | 0.75 | 0.75 | 0.75 | 1 | 1 | 1 | 1 |
+| FPR = FP/6 | 0 | 0 | 0 | 0.17 | 0.17 | 0.33 | 0.50 | 0.50 | 0.67 | 0.83 | 1 |
+
+Passing a positive moves the curve up by $1/P$, and passing a negative moves it right by $1/N$. The curve therefore always runs from $(0, 0)$, where nothing is predicted positive, to $(1, 1)$, where everything is.
+
+- **A random ranking gives the diagonal.**
+
+    If the scores carry no information, the top fraction $q$ of the sorted list contains on average a fraction $q$ of the positives and a fraction $q$ of the negatives, so $\text{TPR} = \text{FPR} = q$ at every cut.
+
+- **A perfect ranking passes through the top-left corner.**
+
+    If every positive is scored above every negative, the curve rises from $(0, 0)$ to $(0, 1)$ while the cut passes the positives, and then moves right to $(1, 1)$ while it passes the negatives. At the corner $(0, 1)$, every positive is found with no false alarm. A real model lies between the two curves, and a curve below the diagonal ranks worse than chance.
+
+The area under the curve, AUC (also written ROC-AUC), summarizes the curve as one number. It equals the fraction of positive–negative pairs in which the positive has the higher score:
+
+$$
+\text{AUC} = \frac{1}{P N} \sum_{i=1}^{P} \sum_{j=1}^{N} \mathbb{1}\big[ s(\mathbf{x}^+_i) > s(\mathbf{x}^-_j) \big] = P\big( s(\mathbf{x}^+) > s(\mathbf{x}^-) \big)
+$$
+
+where $\mathbf{x}^+_i$ are the positives, $\mathbf{x}^-_j$ are the negatives, $s$ is the model's score and $\mathbb{1}[\cdot]$ is 1 when its condition holds and 0 otherwise.
 
 - **AUC is the probability that a random positive is scored above a random negative.**
 
-    An AUC of 0.5 means the scores rank no better than chance, and an AUC of 1 means every positive is scored above every negative. Ties count as one half.
+    Picking one positive and one negative at random makes each of the $P N$ pairs equally likely, so the fraction of correctly ranked pairs is that probability. A perfect ranking gets every pair right (AUC = 1), and a random ranking gets half of them right on average (AUC = 0.5). Ties count as one half. The pair count is the Mann–Whitney U statistic divided by $P N$.
 
 <details markdown="1">
-<summary>Derivation of the ranking interpretation</summary>
+<summary>Derivation: from the area to the pairs, with the example</summary>
 
-1. Sort the samples by score, from highest to lowest. Each negative moves the curve right by $1/N$, where $N$ is the number of negatives, and each positive moves it up by $1/P$, where $P$ is the number of positives.
-2. When the curve moves right for a negative $\mathbf{x}^-$, the height of the curve is the fraction of positives already passed, which is the fraction of positives scored above $\mathbf{x}^-$.
-3. The area is therefore the sum over the negatives of $\frac{1}{N}$ times that fraction, which is the average, over all positive–negative pairs, of the indicator that the positive is scored higher. That average is $P(s(\mathbf{x}^+) > s(\mathbf{x}^-))$.
+1. Only the steps to the right add area. When the cut passes negative $j$, the curve moves right by $1/N$ at its current height, $\text{TPR} = TP/P$. At that moment the cut has passed exactly the positives ranked above negative $j$, so if $c_j$ is their number, the height is $c_j / P$.
+2. Adding the rectangles gives $\text{AUC} = \sum_j \frac{1}{N} \cdot \frac{c_j}{P} = \frac{1}{P N} \sum_j c_j$.
+3. The count $c_j$ is the number of correctly ranked pairs that contain negative $j$, so $\sum_j c_j$ counts every correctly ranked pair exactly once. Dividing by the $P N$ pairs gives the formula above.
+4. A positive and a negative with the same score are passed by the cut together, so the curve takes a diagonal step. The area under that step is a triangle, half of the rectangle, which is why a tie counts as one half.
+
+**Example:** in the running example, each cell below is one of the $4 \cdot 6 = 24$ pairs, marked 1 if the positive is ranked above the negative:
+
+| | N at rank 3 | N at rank 5 | N at rank 6 | N at rank 8 | N at rank 9 | N at rank 10 | Row sum |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| **P at rank 1** | 1 | 1 | 1 | 1 | 1 | 1 | 6 |
+| **P at rank 2** | 1 | 1 | 1 | 1 | 1 | 1 | 6 |
+| **P at rank 4** | 0 | 1 | 1 | 1 | 1 | 1 | 5 |
+| **P at rank 7** | 0 | 0 | 0 | 1 | 1 | 1 | 3 |
+| **Column sum** $c_j$ | 2 | 3 | 3 | 4 | 4 | 4 | **20** |
+
+The column sums are the rectangle heights times $P$: as areas, $\frac{1}{6} (0.50 + 0.75 + 0.75 + 1 + 1 + 1) = 0.833$. As pairs, $20/24 = 0.833$. The four zeros are the wrongly ranked pairs.
 
 </details>
 
-- **AUC does not depend on the threshold, on the class balance or on calibration.**
+- **AUC does not depend on the threshold, the score values or the class balance.**
 
-    It uses only the order of the scores, so any increasing transformation of the scores, such as the sigmoid or Platt scaling, leaves it unchanged. Both axes are rates within one class, so changing the fraction of positives does not change the curve.
+    It uses every cut, so no threshold is chosen. It uses only the order of the scores, so any increasing transformation, such as the sigmoid, Platt scaling or doubling the logits, leaves it unchanged; this is also why it says nothing about calibration. Both rates are computed within one true class, so duplicating every negative doubles both FP and $N$ and leaves the curve unchanged.
 
 - **On rare positives, the ROC curve can look better than the model is.**
 
-    The false positive rate divides by the number of negatives. With 99,000 negatives, 1,000 false positives give an FPR of only 0.01, which looks excellent on the ROC curve, even if the same 1,000 false alarms outnumber the true positives.
+    With 1,000 positives and 99,000 negatives, a threshold that finds 800 positives with 1,000 false alarms gives $\text{TPR} = 0.80$ and $\text{FPR} = 1{,}000/99{,}000 = 0.01$, a point near the top-left corner. Its precision is only $800/1{,}800 = 0.44$, because the false positive rate divides the false alarms by the large number of negatives. Section 3 shows this directly.
 
 **Example:** the model in [Code](#code) has an AUC of 0.80 on the test set.
 
