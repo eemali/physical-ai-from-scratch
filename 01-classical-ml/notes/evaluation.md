@@ -326,15 +326,15 @@ The numerator is the squared error of the model and the denominator that of alwa
 
 1. Each target's deviation from the mean splits into the part the model predicts and the residual:
 
-$$\underbrace{y_i - \bar{y}} _{\text{distance from the mean}} = \underbrace{(\hat{y} _i - \bar{y})} _{\text{part the model predicts}} + \underbrace{(y_i - \hat{y} _i)} _{\text{residual}}$$
+    $$\underbrace{y_i - \bar{y}} _{\text{distance from the mean}} = \underbrace{(\hat{y} _i - \bar{y})} _{\text{part the model predicts}} + \underbrace{(y_i - \hat{y} _i)} _{\text{residual}}$$
 
 2. Squaring and summing gives the two sums plus a cross term, $2 \sum_i (\hat{y} _i - \bar{y})(y_i - \hat{y} _i)$. For least squares with a bias, this cross term is zero, because the residuals are orthogonal to every column of the design matrix, including the column of ones, and therefore to the predictions. This is the projection picture of [linear regression](linear-regression.md): $\hat{\mathbf{y}}$ is the projection of $\mathbf{y}$, and the squared lengths add up like Pythagoras.
 
-$$\sum_i (y_i - \bar{y})^2 = \sum_i (\hat{y} _i - \bar{y})^2 + \sum_i (y_i - \hat{y} _i)^2, \qquad \text{SS} _{\text{tot}} = \text{SS} _{\text{reg}} + \text{SS} _{\text{res}}$$
+    $$\sum_i (y_i - \bar{y})^2 = \sum_i (\hat{y} _i - \bar{y})^2 + \sum_i (y_i - \hat{y} _i)^2, \qquad \text{SS} _{\text{tot}} = \text{SS} _{\text{reg}} + \text{SS} _{\text{res}}$$
 
 3. Dividing by $\text{SS} _{\text{tot}}$ turns the two parts into shares that sum to 1:
 
-$$1 = \underbrace{\frac{\text{SS} _{\text{reg}}}{\text{SS} _{\text{tot}}}} _{\text{explained share}} + \underbrace{\frac{\text{SS} _{\text{res}}}{\text{SS} _{\text{tot}}}} _{\text{unexplained share}} \quad \Rightarrow \quad R^2 = \frac{\text{SS} _{\text{reg}}}{\text{SS} _{\text{tot}}}$$
+    $$1 = \underbrace{\frac{\text{SS} _{\text{reg}}}{\text{SS} _{\text{tot}}}} _{\text{explained share}} + \underbrace{\frac{\text{SS} _{\text{res}}}{\text{SS} _{\text{tot}}}} _{\text{unexplained share}} \quad \Rightarrow \quad R^2 = \frac{\text{SS} _{\text{reg}}}{\text{SS} _{\text{tot}}}$$
 
 </details>
 
@@ -369,13 +369,13 @@ A common split is 70% training, 15% validation and 15% test. With very large dat
 
 - **k-fold cross-validation gives a less noisy estimate on small datasets.**
 
-    The data is split into $k$ folds, usually 5 or 10, the model is trained $k$ times with each fold held out once, and the result is reported as the mean and standard deviation of the $k$ scores. The spread shows how much the score depends on the split. Stratified folds keep the class balance the same in every fold, which matters when a class is rare. Cross-validation costs $k$ trainings, and once it has chosen the hyperparameters, the final model is trained once on all the data.
+    The data is split into $k$ folds, usually 5 or 10, a new model is trained from scratch $k$ times, with each fold held out once, and the result is reported as the mean and standard deviation of the $k$ scores. The spread shows how much the score depends on the split. Stratified folds keep the class balance the same in every fold, which matters when a class is rare. Cross-validation costs $k$ trainings, and once it has chosen the hyperparameters, the final model is trained once on all the data.
 
     ![5-fold cross-validation: five training runs, each holding out a different fold and giving one score](../assets/kfold.png)
 
 - **Data leakage makes validation scores too good.**
 
-    Leakage is any information from the held-out data that reaches training. Common cases are preprocessing fitted on all the data, such as standardizing with the mean and standard deviation of the full dataset instead of the training set only, duplicates or near-duplicates across the split, and features that are only known after the outcome.
+    Leakage is any information from the held-out data that reaches training. Common cases are preprocessing fitted on all the data, such as standardizing with the mean and standard deviation of the full dataset instead of the training set only, duplicates or near-duplicates across the split, and features that are only recorded after the moment of prediction, such as the gripper width after lifting when predicting whether a grasp will succeed.
 
 - **The split must match how the model will be used.**
 
@@ -408,7 +408,7 @@ tpr, fpr = tps / tps[-1], fps / fps[-1] # ROC curve (keep only the last index of
 precision, recall = tps / (tps + fps), tpr
 ```
 
-The tests check every metric against scikit-learn, including scores with ties, check that the AUC equals the fraction of positive–negative pairs that are ranked correctly, and check that Platt scaling reduces the ECE without changing the AUC.
+The tests check every metric against scikit-learn, including scores with ties, check that the AUC equals the fraction of positive–negative pairs that are ranked correctly, check the numbers of the 10-sample example and the chance level of AP for a random ranking, and check that Platt scaling reduces the ECE without changing the AUC.
 
 **Results.** The demo trains logistic regression without regularization on only 300 samples of a synthetic dataset with 40 features, 5.9% positives and 2% flipped labels, so that it overfits. Platt scaling is fitted on 5,000 validation samples, and every number is reported on 20,000 test samples:
 
@@ -448,7 +448,7 @@ The ROC curve looks reasonable, while the precision–recall curve shows that pr
 
 - AUC depends only on the ranking, so it ignores the threshold, the class balance and calibration. A random ranking scores 0.5.
 - The false positive rate divides by the number of negatives, so with many negatives a large number of false positives still gives a small rate and a good-looking ROC curve.
-- Precision divides by the number of predicted positives, so the precision–recall curve shows false alarms directly. A random ranking has an average precision equal to the positive rate.
+- Precision divides by the number of predicted positives, so the precision–recall curve shows false alarms directly. A random ranking has an average precision close to the positive rate.
 - Use the ROC curve when both classes matter equally or the class balance will change; use the precision–recall curve for rare-event detection.
 
 </details>
@@ -494,8 +494,8 @@ The ROC curve looks reasonable, while the precision–recall curve shows that pr
 **Leakage is information from the held-out data reaching training, which makes validation scores better than the deployed model will be.**
 
 - Preprocessing fitted on all the data, such as standardization statistics, feature selection or oversampling done before the split.
-- Correlated samples across the split: neighbouring frames of one recording, several images of one object or one patient, or duplicates. Split by recording, scene, patient or time instead.
-- Features that are only known after the outcome, or that encode the label indirectly, such as an identifier that correlates with the class.
+- Correlated samples across the split: neighboring frames of one recording, several images of one object or one patient, or duplicates. Split by recording, scene, patient or time instead.
+- Features that are only recorded after the moment of prediction, or that encode the label indirectly, such as an identifier that correlates with the class.
 - Choosing hyperparameters or the threshold on the test set, which leaks the test set through the decisions.
 
 </details>
@@ -503,7 +503,7 @@ The ROC curve looks reasonable, while the precision–recall curve shows that pr
 <details markdown="1">
 <summary>How do k-fold and stratified cross-validation work, and when is random splitting wrong?</summary>
 
-**k-fold trains k times, holding out each fold once, and averages the scores; random splitting is wrong whenever samples are not independent.**
+**k-fold trains k new models from scratch, holding out each fold once, and averages the scores; random splitting is wrong whenever samples are not independent.**
 
 - With $k$ folds, each sample is in the held-out fold exactly once, so all the data is used for both training and evaluation. The spread of the $k$ scores shows how much the result depends on the split.
 - Stratified folds keep the class proportions the same in every fold, which keeps the scores comparable when a class is rare.
