@@ -315,29 +315,34 @@ $$
 R^2 = 1 - \frac{\text{SS}_{\text{res}}}{\text{SS}_{\text{tot}}} = 1 - \frac{\text{MSE}}{\text{Var}(y)}, \qquad \text{SS}_{\text{res}} = \sum_i (y_i - \hat{y} _i)^2, \quad \text{SS}_{\text{tot}} = \sum_i (y_i - \bar{y})^2
 $$
 
-$R^2$ compares the model with always predicting the mean $\bar{y}$: a perfect model scores 1, predicting the mean scores 0, and a model worse than the mean scores below 0. Its reading as "the fraction of the variance explained" follows in three steps.
+$\text{SS} _{\text{res}}$ is the squared error of the model and $\text{SS} _{\text{tot}}$ that of always predicting the mean $\bar{y}$. A perfect model scores 1, predicting the mean scores 0, and a model worse than the mean scores below 0.
 
-**Step 1: split each target's deviation from the mean.** For each sample:
+- **For least squares, $R^2$ is the share of the variance of $y$ that the model explains.**
+
+    On its training data, the total variation splits exactly into an explained part and a residual part, $\text{SS} _{\text{tot}} = \text{SS} _{\text{reg}} + \text{SS} _{\text{res}}$ with $\text{SS} _{\text{reg}} = \sum_i (\hat{y} _i - \bar{y})^2$, so $R^2 = \text{SS} _{\text{reg}} / \text{SS} _{\text{tot}}$.
+
+<details markdown="1">
+<summary>Derivation: why the variation splits into explained and residual parts</summary>
+
+1. Each target's deviation from the mean splits into the part the model predicts and the residual:
 
 $$
 \underbrace{y_i - \bar{y}}_{\text{distance from the mean}} = \underbrace{(\hat{y} _i - \bar{y})}_{\text{part the model predicts}} + \underbrace{(y_i - \hat{y} _i)}_{\text{residual}}
 $$
 
-The model explains the part of the deviation that its prediction reproduces, and the residual is what it does not explain.
-
-**Step 2: square and sum, and the parts add up.** For least squares with a bias, on its training data:
+2. Squaring and summing gives the two sums plus a cross term, $2 \sum_i (\hat{y} _i - \bar{y})(y_i - \hat{y} _i)$. For least squares with a bias, this cross term is zero, because the residuals are orthogonal to every column of the design matrix, including the column of ones, and therefore to the predictions. This is the projection picture of [linear regression](linear-regression.md): $\hat{\mathbf{y}}$ is the projection of $\mathbf{y}$, and the squared lengths add up like Pythagoras.
 
 $$
 \sum_i (y_i - \bar{y})^2 = \sum_i (\hat{y} _i - \bar{y})^2 + \sum_i (y_i - \hat{y} _i)^2, \qquad \text{SS}_{\text{tot}} = \text{SS}_{\text{reg}} + \text{SS}_{\text{res}}
 $$
 
-The cross term $2 \sum_i (\hat{y} _i - \bar{y})(y_i - \hat{y} _i)$ is zero because least squares makes the residuals orthogonal to every column of the design matrix, including the column of ones, and therefore to the predictions. This is the projection picture of [linear regression](linear-regression.md): $\hat{\mathbf{y}}$ is the projection of $\mathbf{y}$, the residual is perpendicular to it, and the squared lengths add up like Pythagoras.
-
-**Step 3: divide by the total.** The two parts become shares that sum to 1:
+3. Dividing by $\text{SS} _{\text{tot}}$ turns the two parts into shares that sum to 1:
 
 $$
 1 = \underbrace{\frac{\text{SS}_{\text{reg}}}{\text{SS}_{\text{tot}}}}_{\text{explained share}} + \underbrace{\frac{\text{SS}_{\text{res}}}{\text{SS}_{\text{tot}}}}_{\text{unexplained share}} \quad \Rightarrow \quad R^2 = \frac{\text{SS}_{\text{reg}}}{\text{SS}_{\text{tot}}}
 $$
+
+</details>
 
 **Example:** for the inputs $x = 1, 2, 3, 4$ and the targets $y = 3, 6, 6, 9$, with mean $\bar{y} = 6$, the least-squares line is $\hat{y} = 1.5 + 1.8x$:
 
@@ -348,11 +353,11 @@ $$
 | 3 | 6 | 6.9 | 0 | 0.9 | −0.9 |
 | 4 | 9 | 8.7 | 3 | 2.7 | 0.3 |
 
-Squaring and summing each column gives $\text{SS} _{\text{tot}} = 18$, $\text{SS} _{\text{reg}} = 16.2$ and $\text{SS} _{\text{res}} = 1.8$, and indeed $16.2 + 1.8 = 18$. The line explains $16.2/18$, or 90%, of the variation and leaves 10% unexplained, so $R^2 = 0.9$.
+Squaring and summing each column gives $\text{SS} _{\text{tot}} = 18$, $\text{SS} _{\text{reg}} = 16.2$ and $\text{SS} _{\text{res}} = 1.8$, and indeed $16.2 + 1.8 = 18$. The line explains $16.2/18$, or 90%, of the variation, so $R^2 = 0.9$.
 
 - **On test data, $R^2$ is a relative error, not a share.**
 
-    On test data, or for a model not fitted by least squares with a bias, the cross term is generally not zero and the parts do not add up. $R^2 = 1 - \text{SS} _{\text{res}} / \text{SS} _{\text{tot}}$ is then the model's squared error relative to predicting the mean, which is why it can be negative.
+    On test data, or for a model not fitted by least squares with a bias, the cross term is generally not zero and the parts do not add up. $R^2$ is then the model's squared error relative to predicting the mean, which is why it can be negative.
 
 - **$R^2$ has no units and grows with the spread of the targets.**
 
