@@ -61,27 +61,45 @@ $$f(\mathbf{x} + d\mathbf{u}) = \mathbf{w}^\top \mathbf{x} + b + d \mathbf{w}^\t
 
 ### 2. Soft margin and hinge loss
 
-Real data is rarely separable, so the soft-margin SVM allows each sample a slack $\xi_i \geq 0$, with the constraint $y_i f(\mathbf{x} _i) \geq 1 - \xi_i$, and pays $C$ for each unit of slack. At the optimum, $\xi_i = \max(0, 1 - y_i f(\mathbf{x} _i))$, which turns the problem into an unconstrained loss:
+Real data is rarely separable, so some samples must be allowed to violate the margin. The hinge loss measures how much each sample violates it:
+
+$$
+\ell(\mathbf{x} _i, y_i) = \max\big(0, 1 - y_i f(\mathbf{x} _i)\big)
+$$
+
+It is zero for a sample on the correct side of its margin line $f(\mathbf{x}) = y_i$, where $y_i f(\mathbf{x} _i) \geq 1$. For any other sample, it equals $\lVert \mathbf{w} \rVert$ times the distance by which the sample lies past that line, using the distances derived in section 1.
+
+The soft-margin SVM minimizes the margin term plus the total hinge loss:
 
 $$
 \min_{\mathbf{w}, b} \frac{1}{2} \lVert \mathbf{w} \rVert^2 + C \sum_{i=1}^{n} \max\big(0, 1 - y_i f(\mathbf{x} _i)\big)
 $$
 
-The second term is the hinge loss. Its subgradient comes only from the samples with $y_i f(\mathbf{x} _i) < 1$: $\mathbf{w} - C \sum_i y_i \mathbf{x} _i$ for the weights and $-C \sum_i y_i$ for the bias, summed over those samples.
+The parameter $C$ sets the trade-off between a wide margin, from the first term, and keeping the samples on the correct side of their margin lines, from the second. For a large enough $C$ on separable data, the solution is the hard-margin SVM, while the method still gives a classifier when the data is not separable.
+
+The same problem can be written with a slack variable $\xi_i \geq 0$ for each sample, which equals its hinge loss at the optimum:
+
+$$
+\min_{\mathbf{w}, b, \boldsymbol{\xi}} \frac{1}{2} \lVert \mathbf{w} \rVert^2 + C \sum_{i=1}^{n} \xi_i \quad \text{subject to} \quad y_i f(\mathbf{x} _i) \geq 1 - \xi_i, \quad \xi_i \geq 0
+$$
+
+A sample with $\xi_i = 0$ is on or beyond its margin line, one with $0 < \xi_i \leq 1$ is inside the margin but on the correct side, and one with $\xi_i > 1$ is misclassified.
+
+The subgradient of the hinge loss comes only from the samples with $y_i f(\mathbf{x} _i) < 1$: $\mathbf{w} - C \sum_i y_i \mathbf{x} _i$ for the weights and $-C \sum_i y_i$ for the bias, summed over those samples.
 
 ![Hinge, logistic and 0-1 losses as functions of the margin](../assets/svm-losses.png)
 
 - **The hinge loss is zero once a sample is beyond the margin, while the logistic loss is never zero.**
 
-    A sample with $y f(\mathbf{x}) \geq 1$ costs nothing and has no gradient, so the SVM ignores all samples that are classified with enough margin. The logistic loss keeps decreasing for every sample, so every sample keeps pulling on the weights. Both losses are convex upper bounds of the 0-1 loss, which counts errors but cannot be optimized by gradients.
+    A sample with $y f(\mathbf{x}) \geq 1$ costs nothing and has no gradient, so the SVM ignores all samples that are classified with enough margin. The logistic loss keeps decreasing for every sample, so every sample keeps pulling on the weights. Both losses, the logistic one in base 2 as in the figure, are convex upper bounds of the 0-1 loss, which counts errors but cannot be optimized by gradients.
 
 - **$C$ trades the margin width against margin violations.**
 
-    A large $C$ makes violations expensive, so the margin narrows to fit the training data, which can overfit. A small $C$ allows more violations and keeps a wide margin, which can underfit. Dividing the objective by $Cn$ gives the mean hinge loss plus $\frac{\lambda}{2} \lVert \mathbf{w} \rVert^2$ with $\lambda = 1/(Cn)$, so $C$ plays the role of an inverse regularization strength. For a large enough $C$ on separable data, the soft-margin SVM finds the hard-margin solution.
+    A large $C$ makes violations expensive, so the margin narrows to fit the training data, which can overfit. A small $C$ allows more violations and keeps a wide margin, which can underfit. Dividing the objective by $Cn$ gives the mean hinge loss plus $\frac{\lambda}{2} \lVert \mathbf{w} \rVert^2$ with $\lambda = 1/(Cn)$, so $C$ plays the role of an inverse regularization strength.
 
 - **With a soft margin, the support vectors are all the samples on or inside the margin.**
 
-    They include the samples on the margin, those inside it, and those on the wrong side of the boundary.
+    They are the samples with $y_i f(\mathbf{x} _i) \leq 1$: those on the margin ($\xi_i = 0$), those inside it ($0 < \xi_i \leq 1$), and those on the wrong side of the boundary ($\xi_i > 1$).
 
 **Example:** on two overlapping Gaussian blobs of 200 samples, the linear SVM with $C = 1$ has a margin width of 1.09, uses 23 support vectors and classifies 96.5% of the training samples correctly.
 
