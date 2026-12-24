@@ -18,7 +18,7 @@ The training data are $n$ pairs $(\mathbf{x} _1, y_1), \dots, (\mathbf{x} _n, y_
 
 A linear classifier predicts the sign of the score $f(\mathbf{x}) = \mathbf{w}^\top \mathbf{x} + b$. The product $y_i f(\mathbf{x} _i)$ is called the margin of a sample: it is positive when the sample is classified correctly, negative when it is not, and larger the further the sample lies on its side.
 
-### 1. Maximum margin
+### 1. Hard margin
 
 The decision boundary is the hyperplane where the score is zero, $\mathbf{w}^\top \mathbf{x} + b = 0$. The vector $\mathbf{w}$ is perpendicular to it, and $b$ shifts it away from the origin.
 
@@ -29,6 +29,21 @@ Moving a distance $d$ along the unit normal $\mathbf{w} / \lVert \mathbf{w} \rVe
 $$
 \min_{\mathbf{w}, b} \frac{1}{2} \lVert \mathbf{w} \rVert^2 \quad \text{subject to} \quad y_i (\mathbf{w}^\top \mathbf{x} _i + b) \geq 1 \text{ for every } i
 $$
+
+<details markdown="1">
+<summary>Derivation: scaling the hyperplane and the margin width</summary>
+
+1. Multiplying $\mathbf{w}$ and $b$ by any $c > 0$ keeps the hyperplane, because $(c\mathbf{w})^\top \mathbf{x} + cb = 0$ exactly when $\mathbf{w}^\top \mathbf{x} + b = 0$. Only the size of every score changes, by the factor $c$.
+2. For a separating hyperplane, the smallest margin $m = \min_i y_i f(\mathbf{x} _i)$ is positive. Dividing $\mathbf{w}$ and $b$ by $m$ makes it exactly 1, so the closest samples lie on $f(\mathbf{x}) = \pm 1$ and all others have $y_i f(\mathbf{x} _i) > 1$. Without this choice, $\lVert \mathbf{w} \rVert$ could be made as small as desired without changing the hyperplane, and minimizing it would mean nothing.
+3. Moving from $\mathbf{x}$ a distance $d$ along the unit normal $\mathbf{u} = \mathbf{w} / \lVert \mathbf{w} \rVert$ changes the score by $d \lVert \mathbf{w} \rVert$:
+
+$$f(\mathbf{x} + d\mathbf{u}) = \mathbf{w}^\top \mathbf{x} + b + d \, \mathbf{w}^\top \mathbf{w} / \lVert \mathbf{w} \rVert = f(\mathbf{x}) + d \lVert \mathbf{w} \rVert$$
+
+4. Moving along the normal is the shortest path between parallel lines, so distances follow from how much the score must change. Two parallel lines $f(\mathbf{x}) = c_1$ and $f(\mathbf{x}) = c_2$ are therefore $\lvert c_2 - c_1 \rvert / \lVert \mathbf{w} \rVert$ apart, and a point $\mathbf{x}$ lies $\lvert f(\mathbf{x}) \rvert / \lVert \mathbf{w} \rVert$ from the hyperplane $f = 0$. For the margin lines $c_1 = -1$ and $c_2 = +1$, the width is $2 / \lVert \mathbf{w} \rVert$, and each margin line lies $1 / \lVert \mathbf{w} \rVert$ from the hyperplane.
+
+**Example:** the line $2x_1 + x_2 = 4$ can be written with $\mathbf{w} = [4 \enspace 2]^\top$ and $b = -8$. If the closest sample is $[2.5 \enspace 1]^\top$, its score is 4, so dividing by 4 gives the canonical form $\mathbf{w} = [1 \enspace 0.5]^\top$, $b = -2$, with $\lVert \mathbf{w} \rVert = 1.118$. The point $[1 \enspace 0]^\top$ lies on the line $-1$, and moving $2 / 1.118 = 1.789$ along $\mathbf{u} = [0.894 \enspace 0.447]^\top$ reaches $[2.6 \enspace 0.8]^\top$, whose score is $+1$. The margin width is therefore 1.789.
+
+</details>
 
 ![Maximum-margin hyperplane with the two margin hyperplanes, the normal vector w, the margin width 2 over the norm of w, and the support vectors](../assets/svm-max-margin.png)
 
@@ -62,7 +77,7 @@ The second term is the hinge loss. Its subgradient comes only from the samples w
 
 - **$C$ trades the margin width against margin violations.**
 
-    A large $C$ makes violations expensive, so the margin narrows to fit the training data, which can overfit. A small $C$ allows more violations and keeps a wide margin, which can underfit. Dividing the objective by $Cn$ gives the mean hinge loss plus $\frac{\lambda}{2} \lVert \mathbf{w} \rVert^2$ with $\lambda = 1/(Cn)$, so $C$ plays the role of an inverse regularization strength.
+    A large $C$ makes violations expensive, so the margin narrows to fit the training data, which can overfit. A small $C$ allows more violations and keeps a wide margin, which can underfit. Dividing the objective by $Cn$ gives the mean hinge loss plus $\frac{\lambda}{2} \lVert \mathbf{w} \rVert^2$ with $\lambda = 1/(Cn)$, so $C$ plays the role of an inverse regularization strength. For a large enough $C$ on separable data, the soft-margin SVM finds the hard-margin solution.
 
 - **With a soft margin, the support vectors are all the samples on or inside the margin.**
 
@@ -265,6 +280,7 @@ The tests check the hand-written subgradient against autograd, check that the li
 
 - *An Introduction to Statistical Learning* (James, Witten, Hastie, Tibshirani), chapter 9 on support vector machines.
 - *Pattern Recognition and Machine Learning* (Bishop), section 7.1 on maximum margin classifiers and the dual.
+- [Wikipedia, *Support vector machine*](https://en.wikipedia.org/wiki/Support_vector_machine): the linear SVM, the hard and soft margins, and the kernel trick, in more detail.
 - [Cortes and Vapnik, *Support-Vector Networks*](https://doi.org/10.1007/BF00994018) (1995): the soft-margin SVM.
 - [Dalal and Triggs, *Histograms of Oriented Gradients for Human Detection*](https://doi.org/10.1109/CVPR.2005.177) (2005): the HOG features with a linear SVM for pedestrian detection.
 - [scikit-learn user guide on support vector machines](https://scikit-learn.org/stable/modules/svm.html): the formulations, kernels and practical tips used here.
