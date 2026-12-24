@@ -97,6 +97,10 @@ The true positive rate (the recall) is the fraction of positives above the cut, 
 
 Passing a positive moves the curve up by $1/P$, and passing a negative moves it right by $1/N$. The curve therefore always runs from $(0, 0)$, where nothing is predicted positive, to $(1, 1)$, where everything is.
 
+The figure shows the same curve. Each shaded rectangle lies under a step to the right, and its label is the number of positives ranked above that negative, divided by $P$.
+
+![ROC curve of the 10-sample example, with a shaded rectangle under each step to the right, compared with the random diagonal and the perfect ranking](../assets/roc-example.png)
+
 - **A random ranking gives the diagonal.**
 
     If the scores carry no information, the top fraction $q$ of the sorted list contains on average a fraction $q$ of the positives and a fraction $q$ of the negatives, so $\text{TPR} = \text{FPR} = q$ at every cut.
@@ -151,21 +155,58 @@ The column sums are the rectangle heights times $P$: as areas, $\frac{1}{6} (0.5
 
 ### 3. Precision–recall curve and average precision
 
-The precision–recall curve plots precision against recall for every threshold. Average precision (AP) summarizes it as the sum of the precision at each threshold, weighted by the increase in recall:
+The precision–recall curve uses the same cuts of the sorted list as the ROC curve, but plots precision against recall:
 
 $$
-\text{AP} = \sum_k (R_k - R_{k-1}) P_k
+\text{recall} = \frac{TP}{P}, \qquad \text{precision} = \frac{TP}{TP + FP}
 $$
 
-where $P_k$ and $R_k$ are the precision and recall at the $k$-th threshold, from the highest to the lowest.
+Recall is the true positive rate from section 2. Precision takes the place of the false positive rate: it divides by the number of samples above the cut instead of by the number of negatives.
 
-- **A random classifier has an AP equal to the fraction of positives, not 0.5.**
+**Example:** for the running example of section 2, the cuts give:
 
-    A random ranking has a precision equal to the positive rate at every threshold. On data with 1% positives, an AP of 0.3 is therefore thirty times better than chance, while an AUC of 0.8 says little about how many predicted positives are correct.
+| Cut below rank | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Sample passed | P | P | N | P | N | N | P | N | N | N |
+| TP, FP | 1, 0 | 2, 0 | 2, 1 | 3, 1 | 3, 2 | 3, 3 | 4, 3 | 4, 4 | 4, 5 | 4, 6 |
+| Recall = TP/4 | 0.25 | 0.50 | 0.50 | 0.75 | 0.75 | 0.75 | 1 | 1 | 1 | 1 |
+| Precision | 1.00 | 1.00 | 0.67 | 0.75 | 0.60 | 0.50 | 0.57 | 0.50 | 0.44 | 0.40 |
+
+Passing a positive raises the recall by $1/P$ and raises the precision. Passing a negative leaves the recall unchanged and lowers the precision. Unlike the ROC curve, the precision–recall curve therefore zigzags rather than moving in one direction. At the last cut every sample is predicted positive, so the precision equals the fraction of positives, $P/n = 0.40$.
+
+Average precision (AP) summarizes the curve as the sum of the precision at each cut, weighted by the increase in recall:
+
+$$
+\text{AP} = \sum_{k=1}^{n} (r_k - r_{k-1}) p_k
+$$
+
+where $p_k$ and $r_k$ are the precision and recall with the cut below rank $k$, so that the top $k$ samples are predicted positive, and $r_0 = 0$.
+
+- **AP is the average of the precision measured at each positive.**
+
+    Moving the cut past one sample changes the recall only if that sample is a positive: $r_k - r_{k-1} = 1/P$ when the sample at rank $k$ is a positive, and $r_k - r_{k-1} = 0$ when it is a negative. Every negative therefore contributes nothing to the sum, and the positive at rank $k$ contributes $\frac{1}{P} p_k$, where $p_k$ is the precision with the cut below that positive. Adding the contributions of the $P$ positives gives $\text{AP} = \frac{1}{P} \sum_{k \text{ positive}} p_k$, which is the average of the precision measured at the positives. In the example, the positives are at ranks 1, 2, 4 and 7, where the precision is 1.00, 1.00, 0.75 and 0.57, so $\text{AP} = (1.00 + 1.00 + 0.75 + 0.57)/4 = 0.83$.
+
+- **AP adds steps, not trapezoids.**
+
+    Precision is a ratio, $TP/(TP + FP)$, so it does not change linearly between two cuts. Joining the points with straight lines, as the trapezoid rule does for the ROC curve, would credit precision values that no threshold achieves, and it overstates the area. AP uses the precision at each positive as a flat step, which is how scikit-learn computes it. In the example, between recall 0.50 and 0.75 a trapezoid adds $0.25 \cdot (1.00 + 0.75)/2 = 0.219$ while the step adds $0.25 \cdot 0.75 = 0.188$, and over the whole curve trapezoids give 0.88 instead of 0.83.
+
+    ![Steps and trapezoids under the precision–recall points of the 10-sample example: the steps give an area of 0.83, and the trapezoids give 0.88](../assets/ap-steps-vs-trapezoids.png)
+
+- **A random ranking has an AP equal to the fraction of positives, not 0.5.**
+
+    A random ranking has a precision equal to the positive rate $P/n$ at every cut, so its AP is $P/n$. In the example this is 0.40. On data with 1% positives it is 0.01, so an AP of 0.3 is thirty times better than chance.
+
+- **Precision depends on the class balance, while the ROC curve does not.**
+
+    Writing $TP = \text{TPR} \cdot P$ and $FP = \text{FPR} \cdot N$ gives $\text{precision} = \frac{\text{TPR}}{\text{TPR} + \text{FPR} \cdot N/P}$. The same ROC point gives a lower precision when the negatives outnumber the positives more. For the rare-positive case of section 2, $0.80/(0.80 + 0.0101 \cdot 99) = 0.44$, although the ROC point looked excellent.
 
 - **Prefer the precision–recall curve when positives are rare and the positive predictions matter.**
 
-    Precision divides by the number of predicted positives, so it shows false alarms directly, whatever the number of negatives. Fraud detection, defect detection and rare-event detection in robotics are usually judged this way. The ROC curve is a fair choice when both classes matter equally or when the class balance will change after deployment.
+    Precision shows false alarms directly, whatever the number of negatives. Fraud detection, defect detection and rare-event detection in robotics are usually judged this way. The ROC curve is a fair choice when both classes matter equally or when the class balance will change after deployment.
+
+The left panel of the figure shows the example: each shaded step has the width $1/P$ and the height of the precision at one positive, so the shaded area is the AP. The right panel uses the same two score distributions at three positive rates. Their ROC curves are identical, with AUC 0.86, while their precision–recall curves fall as the positives become rare.
+
+![Precision–recall points of the 10-sample example with AP as shaded steps, and precision–recall curves of the same score distributions at 50%, 10% and 1% positives](../assets/pr-curves.png)
 
 **Example:** the model in [Code](#code) has an AP of 0.43, compared with 0.059 for a random ranking.
 
@@ -262,7 +303,7 @@ These are defined here because they are built from the same counts, and are cove
 [`evaluation.py`](../code/evaluation.py) computes the threshold metrics, the ROC and precision–recall curves with their areas, the Brier score, ECE and Platt scaling in PyTorch, and contains its own tests.
 
 ```bash
-uv run python 01-classical-ml/code/evaluation.py   # add --save to rewrite the figure
+uv run python 01-classical-ml/code/evaluation.py   # add --save to rewrite the figures
 uv run pytest 01-classical-ml
 ```
 
