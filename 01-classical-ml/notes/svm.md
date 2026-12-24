@@ -3,7 +3,7 @@
 **Phase:** 1 · **Code:** [`svm.py`](../code/svm.py) · **Related:** [logistic regression](logistic-regression.md), [evaluation](evaluation.md), [optimization](../../00-math/notes/optimization.md)
 
 > [!NOTE]
-> A support vector machine (SVM) is a linear classifier that places its boundary as far as possible from both classes. This note covers the maximum margin, the soft margin and the hinge loss, the dual problem and support vectors, the kernel trick, and how an SVM compares with logistic regression.
+> A support vector machine (SVM) is a linear classifier that places its boundary as far as possible from both classes. This note covers the hard and soft margins, the hinge loss, the dual problem and support vectors, the kernel trick, and how an SVM compares with logistic regression.
 
 ## Introduction
 
@@ -37,7 +37,7 @@ $$
 2. For a separating hyperplane, the smallest margin $m = \min_i y_i f(\mathbf{x} _i)$ is positive. Dividing $\mathbf{w}$ and $b$ by $m$ makes it exactly 1, so the closest samples lie on $f(\mathbf{x}) = \pm 1$ and all others have $y_i f(\mathbf{x} _i) > 1$. Without this choice, $\lVert \mathbf{w} \rVert$ could be made as small as desired without changing the hyperplane, and minimizing it would mean nothing.
 3. Moving from $\mathbf{x}$ a distance $d$ along the unit normal $\mathbf{u} = \mathbf{w} / \lVert \mathbf{w} \rVert$ changes the score by $d \lVert \mathbf{w} \rVert$:
 
-$$f(\mathbf{x} + d\mathbf{u}) = \mathbf{w}^\top \mathbf{x} + b + d \mathbf{w}^\top \mathbf{w} / \lVert \mathbf{w} \rVert = f(\mathbf{x}) + d \lVert \mathbf{w} \rVert$$
+    $$f(\mathbf{x} + d\mathbf{u}) = \mathbf{w}^\top \mathbf{x} + b + d \mathbf{w}^\top \mathbf{w} / \lVert \mathbf{w} \rVert = f(\mathbf{x}) + d \lVert \mathbf{w} \rVert$$
 
 4. Moving along the normal is the shortest path between parallel lines, so distances follow from how much the score must change. Two parallel lines $f(\mathbf{x}) = c_1$ and $f(\mathbf{x}) = c_2$ are therefore $\lvert c_2 - c_1 \rvert / \lVert \mathbf{w} \rVert$ apart, and a point $\mathbf{x}$ lies $\lvert f(\mathbf{x}) \rvert / \lVert \mathbf{w} \rVert$ from the hyperplane $f = 0$. For the margin lines $c_1 = -1$ and $c_2 = +1$, the width is $2 / \lVert \mathbf{w} \rVert$, and each margin line lies $1 / \lVert \mathbf{w} \rVert$ from the hyperplane.
 
@@ -115,15 +115,15 @@ $$
 
 - **The weights are a weighted sum of the support vectors.**
 
-    The solution is $\mathbf{w} = \sum_i \alpha_i y_i \mathbf{x} _i$, and $\alpha_i > 0$ only for the support vectors, so the prediction is $f(\mathbf{x}) = \sum _{i \in \text{SV}} \alpha_i y_i \mathbf{x} _i^\top \mathbf{x} + b$. The bias follows from any sample on the margin, with $0 < \alpha_i < C$: there $y_i f(\mathbf{x} _i) = 1$, so $b = y_i - \mathbf{w}^\top \mathbf{x} _i$.
+    The solution is $\mathbf{w} = \sum_i \alpha_i y_i \mathbf{x} _i$, which comes from setting the derivative of the Lagrangian with respect to $\mathbf{w}$ to zero (step 4 of the derivation), and $\alpha_i > 0$ only for the support vectors, so the prediction is $f(\mathbf{x}) = \sum _{i \in \text{SV}} \alpha_i y_i \mathbf{x} _i^\top \mathbf{x} + b$. The bias follows from any sample on the margin, with $0 < \alpha_i < C$: there $y_i f(\mathbf{x} _i) = 1$, so $b = y_i - \mathbf{w}^\top \mathbf{x} _i$.
 
 - **The value of $\alpha_i$ tells where a sample lies.**
 
-    A sample with $\alpha_i = 0$ lies beyond its margin line and has no effect on the solution. A sample with $0 < \alpha_i < C$ lies exactly on its margin line. A sample with $\alpha_i = C$ lies inside the margin or on the wrong side, which in section 2 means $\xi_i > 0$.
+    A sample with $\alpha_i = 0$ lies beyond its margin line and has no effect on the solution. A sample with $0 < \alpha_i < C$ lies exactly on its margin line. A sample with $\alpha_i = C$ lies inside the margin or on the wrong side, which in section 2 means $\xi_i > 0$. All three cases follow from complementary slackness (steps 6 and 7 of the derivation): a multiplier can be positive only when its constraint is active.
 
 - **The dual uses the data only through dot products.**
 
-    Both the training problem and the prediction contain the samples only as $\mathbf{x} _i^\top \mathbf{x} _j$. This is what makes the kernel trick of section 4 possible.
+    Both the training problem and the prediction contain the samples only as $\mathbf{x} _i^\top \mathbf{x} _j$. The dual therefore needs only the $n \times n$ table of these dot products, called the Gram matrix, and never the features themselves. Replacing each dot product with a kernel $k(\mathbf{x} _i, \mathbf{x} _j)$ is the kernel trick of section 4.
 
 <details markdown="1">
 <summary>Derivation of the dual</summary>
@@ -132,21 +132,21 @@ $$
 
 2. **Lagrangian and dual function.** Each constraint gets a multiplier $\alpha_i \geq 0$, and the dual function is the minimum of the Lagrangian over $\mathbf{w}$ and $b$, without constraints:
 
-$$L(\mathbf{w}, b, \boldsymbol{\alpha}) = \frac{1}{2} \lVert \mathbf{w} \rVert^2 - \sum_i \alpha_i \big( y_i (\mathbf{w}^\top \mathbf{x} _i + b) - 1 \big), \qquad q(\boldsymbol{\alpha}) = \min _{\mathbf{w}, b} L(\mathbf{w}, b, \boldsymbol{\alpha})$$
+    $$L(\mathbf{w}, b, \boldsymbol{\alpha}) = \frac{1}{2} \lVert \mathbf{w} \rVert^2 - \sum_i \alpha_i \big( y_i (\mathbf{w}^\top \mathbf{x} _i + b) - 1 \big), \qquad q(\boldsymbol{\alpha}) = \min _{\mathbf{w}, b} L(\mathbf{w}, b, \boldsymbol{\alpha})$$
 
 3. **Lower bound.** At the primal optimum every $g_i \geq 0$, so the penalty terms can only lower $L$, and $q(\boldsymbol{\alpha}) \leq \frac{1}{2} \lVert \mathbf{w}^\star \rVert^2$ for every $\boldsymbol{\alpha} \geq 0$. The dual problem looks for the highest lower bound, $\max _{\boldsymbol{\alpha} \geq 0} q(\boldsymbol{\alpha})$. The SVM is convex with linear constraints, so this bound is exact: the dual's maximum equals the primal's minimum.
 
 4. **Computing the dual function.** Setting the derivatives of $L$ to zero gives $\mathbf{w} = \sum_i \alpha_i y_i \mathbf{x} _i$ from $\mathbf{w}$, and $\sum_i \alpha_i y_i = 0$ from $b$. Without the second condition, $L$ would be linear in $b$ and $q$ would be $-\infty$, so it becomes a constraint of the dual. Substituting $\mathbf{w}$, the term $\frac{1}{2} \lVert \mathbf{w} \rVert^2$ becomes $\frac{1}{2} \sum_i \sum_j \alpha_i \alpha_j y_i y_j \mathbf{x} _i^\top \mathbf{x} _j$, the term $\sum_i \alpha_i y_i \mathbf{w}^\top \mathbf{x} _i$ becomes the full double sum, and the bias term vanishes:
 
-$$q(\boldsymbol{\alpha}) = \sum_i \alpha_i - \frac{1}{2} \sum_i \sum_j \alpha_i \alpha_j y_i y_j \mathbf{x} _i^\top \mathbf{x} _j$$
+    $$q(\boldsymbol{\alpha}) = \sum_i \alpha_i - \frac{1}{2} \sum_i \sum_j \alpha_i \alpha_j y_i y_j \mathbf{x} _i^\top \mathbf{x} _j$$
 
 5. **Dual problem.** Maximizing $q(\boldsymbol{\alpha})$ subject to $\alpha_i \geq 0$ and $\sum_i \alpha_i y_i = 0$ gives the dual of the main text. Its solution gives back the weights through $\mathbf{w} = \sum_i \alpha_i y_i \mathbf{x} _i$.
 
 6. **Which constraints are active.** At the optimum, the lower bound of step 3 can be written as a chain:
 
-$$q(\boldsymbol{\alpha}^\star) \leq L(\mathbf{w}^\star, b^\star, \boldsymbol{\alpha}^\star) = \frac{1}{2} \lVert \mathbf{w}^\star \rVert^2 - \sum_i \alpha_i^\star g_i \leq \frac{1}{2} \lVert \mathbf{w}^\star \rVert^2$$
+    $$q(\boldsymbol{\alpha}^\star) \leq L(\mathbf{w}^\star, b^\star, \boldsymbol{\alpha}^\star) = \frac{1}{2} \lVert \mathbf{w}^\star \rVert^2 - \sum_i \alpha_i^\star g_i \leq \frac{1}{2} \lVert \mathbf{w}^\star \rVert^2$$
 
-The dual's maximum equals the primal's minimum, so the chain starts and ends with the same value, and both inequalities are equalities. The second one gives $\sum_i \alpha_i^\star g_i = 0$. Each term is a product of two non-negative numbers, so the sum is zero only if every term is zero: $\alpha_i^\star g_i = 0$ for every sample. This is complementary slackness. A sample beyond its margin line has $g_i > 0$, so its $\alpha_i^\star$ must be zero, and it has no effect on $\mathbf{w}$. Only a sample on its margin line, with $g_i = 0$, can have $\alpha_i^\star > 0$.
+    The dual's maximum equals the primal's minimum, so the chain starts and ends with the same value, and both inequalities are equalities. The second one gives $\sum_i \alpha_i^\star g_i = 0$. Each term is a product of two non-negative numbers, so the sum is zero only if every term is zero: $\alpha_i^\star g_i = 0$ for every sample. This is complementary slackness. A sample beyond its margin line has $g_i > 0$, so its $\alpha_i^\star$ must be zero, and it has no effect on $\mathbf{w}$. Only a sample on its margin line, with $g_i = 0$, can have $\alpha_i^\star > 0$.
 
 7. **Soft margin.** The soft-margin problem minimizes $\frac{1}{2} \lVert \mathbf{w} \rVert^2 + C \sum_i \xi_i$ subject to $y_i (\mathbf{w}^\top \mathbf{x} _i + b) \geq 1 - \xi_i$ and $\xi_i \geq 0$. The first constraints get multipliers $\alpha_i \geq 0$, and the slack constraints get multipliers $\mu_i \geq 0$:
 
@@ -259,7 +259,7 @@ The tests check the hand-written subgradient against autograd, check that the li
 
 - The hinge loss is $\max(0, 1 - y f(\mathbf{x}))$, so samples with $y f(\mathbf{x}) \geq 1$ have no loss and no gradient. This gives a sparse solution that depends only on the support vectors.
 - The logistic loss $\log(1 + e^{-y f(\mathbf{x})})$ keeps decreasing, so every sample pulls on the weights. In exchange, it gives probabilities.
-- Both are convex upper bounds of the 0-1 loss, and both grow linearly for badly misclassified samples.
+- Both, with the logistic loss in base 2, are convex upper bounds of the 0-1 loss, and both grow linearly for badly misclassified samples.
 
 </details>
 
