@@ -312,14 +312,14 @@ where $e = y - \hat{y}$. The Huber loss behaves like MSE for small errors and li
 #### R²
 
 $$
-R^2 = 1 - \frac{\text{SS}_{\text{res}}}{\text{SS}_{\text{tot}}} = 1 - \frac{\text{MSE}}{\text{Var}(y)}, \qquad \text{SS}_{\text{res}} = \sum_i (y_i - \hat{y} _i)^2, \quad \text{SS}_{\text{tot}} = \sum_i (y_i - \bar{y})^2
+R^2 = 1 - \frac{\sum_i (y_i - \hat{y} _i)^2}{\sum_i (y_i - \bar{y})^2} = 1 - \frac{\text{MSE}}{\text{Var}(y)}
 $$
 
-$\text{SS} _{\text{res}}$ is the squared error of the model and $\text{SS} _{\text{tot}}$ that of always predicting the mean $\bar{y}$. A perfect model scores 1, predicting the mean scores 0, and a model worse than the mean scores below 0.
+The numerator is the squared error of the model and the denominator that of always predicting the mean $\bar{y}$. A perfect model scores 1, predicting the mean scores 0, and a model worse than the mean scores below 0.
 
 - **For least squares, $R^2$ is the share of the variance of $y$ that the model explains.**
 
-    On its training data, the total variation splits exactly into an explained part and a residual part, $\text{SS} _{\text{tot}} = \text{SS} _{\text{reg}} + \text{SS} _{\text{res}}$ with $\text{SS} _{\text{reg}} = \sum_i (\hat{y} _i - \bar{y})^2$, so $R^2 = \text{SS} _{\text{reg}} / \text{SS} _{\text{tot}}$.
+    On its training data, the total variation $\text{SS} _{\text{tot}} = \sum_i (y_i - \bar{y})^2$ splits exactly into an explained part $\text{SS} _{\text{reg}} = \sum_i (\hat{y} _i - \bar{y})^2$ and a residual part $\text{SS} _{\text{res}} = \sum_i (y_i - \hat{y} _i)^2$, so $\text{SS} _{\text{tot}} = \text{SS} _{\text{reg}} + \text{SS} _{\text{res}}$ and $R^2 = \text{SS} _{\text{reg}} / \text{SS} _{\text{tot}}$.
 
 <details markdown="1">
 <summary>Derivation: why the variation splits into explained and residual parts</summary>
