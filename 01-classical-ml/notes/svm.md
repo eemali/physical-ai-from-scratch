@@ -126,16 +126,31 @@ $$
     Both the training problem and the prediction contain the samples only as $\mathbf{x} _i^\top \mathbf{x} _j$. This is what makes the kernel trick of section 4 possible.
 
 <details markdown="1">
-<summary>Derivation of the dual for the hard margin</summary>
+<summary>Derivation of the dual</summary>
 
-1. The Lagrangian adds one multiplier $\alpha_i \geq 0$ per constraint: $L = \frac{1}{2} \lVert \mathbf{w} \rVert^2 - \sum_i \alpha_i \big( y_i (\mathbf{w}^\top \mathbf{x} _i + b) - 1 \big)$.
-2. Setting the gradient with respect to $\mathbf{w}$ to zero gives $\mathbf{w} = \sum_i \alpha_i y_i \mathbf{x} _i$, and setting the derivative with respect to $b$ to zero gives $\sum_i \alpha_i y_i = 0$.
-3. Substituting $\mathbf{w} = \sum_i \alpha_i y_i \mathbf{x} _i$ gives $\frac{1}{2} \lVert \mathbf{w} \rVert^2 = \frac{1}{2} \sum_i \sum_j \alpha_i \alpha_j y_i y_j \mathbf{x} _i^\top \mathbf{x} _j$ and $\sum_i \alpha_i y_i \mathbf{w}^\top \mathbf{x} _i = \sum_i \sum_j \alpha_i \alpha_j y_i y_j \mathbf{x} _i^\top \mathbf{x} _j$, while the bias term $b \sum_i \alpha_i y_i$ is zero. What remains is the dual objective:
+1. **Primal.** The hard-margin SVM minimizes $\frac{1}{2} \lVert \mathbf{w} \rVert^2$ subject to $g_i = y_i (\mathbf{w}^\top \mathbf{x} _i + b) - 1 \geq 0$ for every sample.
 
-$$L = \sum_i \alpha_i - \frac{1}{2} \sum_i \sum_j \alpha_i \alpha_j y_i y_j \mathbf{x} _i^\top \mathbf{x} _j$$
+2. **Lagrangian and dual function.** Each constraint gets a multiplier $\alpha_i \geq 0$, and the dual function is the minimum of the Lagrangian over $\mathbf{w}$ and $b$, without constraints:
 
-4. At the optimum, each term $\alpha_i \big( y_i f(\mathbf{x} _i) - 1 \big)$ is zero (complementary slackness), so $\alpha_i > 0$ only for samples with $y_i f(\mathbf{x} _i) = 1$, which are the support vectors.
-5. For the soft margin, the same steps with the slack variables give the same dual with the extra upper bound $\alpha_i \leq C$.
+$$L(\mathbf{w}, b, \boldsymbol{\alpha}) = \frac{1}{2} \lVert \mathbf{w} \rVert^2 - \sum_i \alpha_i \big( y_i (\mathbf{w}^\top \mathbf{x} _i + b) - 1 \big), \qquad q(\boldsymbol{\alpha}) = \min_{\mathbf{w}, b} L(\mathbf{w}, b, \boldsymbol{\alpha})$$
+
+3. **Lower bound.** At the primal optimum every $g_i \geq 0$, so the penalty terms can only lower $L$, and $q(\boldsymbol{\alpha}) \leq \frac{1}{2} \lVert \mathbf{w}^* \rVert^2$ for every $\boldsymbol{\alpha} \geq 0$. The dual problem looks for the highest lower bound, $\max_{\boldsymbol{\alpha} \geq 0} q(\boldsymbol{\alpha})$. The SVM is convex with linear constraints, so this bound is exact: the dual's maximum equals the primal's minimum.
+
+4. **Computing the dual function.** Setting the derivatives of $L$ to zero gives $\mathbf{w} = \sum_i \alpha_i y_i \mathbf{x} _i$ from $\mathbf{w}$, and $\sum_i \alpha_i y_i = 0$ from $b$. Without the second condition, $L$ would be linear in $b$ and $q$ would be $-\infty$, so it becomes a constraint of the dual. Substituting $\mathbf{w}$, the term $\frac{1}{2} \lVert \mathbf{w} \rVert^2$ becomes $\frac{1}{2} \sum_i \sum_j \alpha_i \alpha_j y_i y_j \mathbf{x} _i^\top \mathbf{x} _j$, the term $\sum_i \alpha_i y_i \mathbf{w}^\top \mathbf{x} _i$ becomes the full double sum, and the bias term vanishes:
+
+$$q(\boldsymbol{\alpha}) = \sum_i \alpha_i - \frac{1}{2} \sum_i \sum_j \alpha_i \alpha_j y_i y_j \mathbf{x} _i^\top \mathbf{x} _j$$
+
+5. **Dual problem.** Maximizing $q(\boldsymbol{\alpha})$ subject to $\alpha_i \geq 0$ and $\sum_i \alpha_i y_i = 0$ gives the dual of the main text. Its solution gives back the weights through $\mathbf{w} = \sum_i \alpha_i y_i \mathbf{x} _i$.
+
+6. **Which constraints are active.** At the optimum, the lower bound of step 3 can be written as a chain:
+
+$$q(\boldsymbol{\alpha}^*) \leq L(\mathbf{w}^*, b^*, \boldsymbol{\alpha}^*) = \frac{1}{2} \lVert \mathbf{w}^* \rVert^2 - \sum_i \alpha_i^* g_i \leq \frac{1}{2} \lVert \mathbf{w}^* \rVert^2$$
+
+The dual's maximum equals the primal's minimum, so the chain starts and ends with the same value, and both inequalities are equalities. The second one gives $\sum_i \alpha_i^* g_i = 0$. Each term is a product of two non-negative numbers, so the sum is zero only if every term is zero: $\alpha_i^* g_i = 0$ for every sample. This is complementary slackness. A sample beyond its margin line has $g_i > 0$, so its $\alpha_i^*$ must be zero, and it has no effect on $\mathbf{w}$. Only a sample on its margin line, with $g_i = 0$, can have $\alpha_i^* > 0$.
+
+7. **Soft margin.** The slack constraints $\xi_i \geq 0$ get multipliers $\mu_i \geq 0$. Setting the derivative with respect to $\xi_i$ to zero gives $C - \alpha_i - \mu_i = 0$, so $\alpha_i \leq C$, and the terms in $\xi_i$ cancel. The dual is the same, with the added bound $0 \leq \alpha_i \leq C$.
+
+**Example:** for $\min_x x^2$ subject to $x \geq 1$, the Lagrangian $x^2 - \alpha(x - 1)$ is smallest at $x = \alpha / 2$, so $q(\alpha) = \alpha - \frac{\alpha^2}{4}$. Its maximum is at $\alpha = 2$, where $q(2) = 1$ equals the primal minimum at $x = 1$. The constraint is active, so $\alpha > 0$. For the constraint $x \geq -1$, the minimum $x = 0$ already satisfies it, so it would be inactive and get $\alpha = 0$, like a sample beyond the margin.
 
 </details>
 
