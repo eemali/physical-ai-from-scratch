@@ -192,9 +192,9 @@ where $p_k$ and $r_k$ are the precision and recall with the cut below rank $k$, 
 
     ![Steps and trapezoids under the precision–recall points of the 10-sample example: the steps give an area of 0.83, and the trapezoids give 0.88](../assets/ap-steps-vs-trapezoids.png)
 
-- **A random ranking has an AP equal to the fraction of positives, not 0.5.**
+- **A random ranking has an AP close to the fraction of positives, not 0.5.**
 
-    A random ranking has a precision equal to the positive rate $P/n$ at every cut, so its AP is $P/n$. In the example this is 0.40. On data with 1% positives it is 0.01, so an AP of 0.3 is thirty times better than chance.
+    For a random ranking, the top $k$ samples are a random subset, so on average $TP = k \cdot P/n$ and the precision is $P/n$ at every cut; its AP is therefore close to $P/n$. On data with 1% positives this is 0.01, so an AP of 0.3 is thirty times better than chance. AUC is 0.5 for a random ranking because it compares one positive with one negative, while precision divides by all the samples above the cut. On very small datasets the chance level is higher than $P/n$, because the first cuts are noisy: for the 10-sample example a random ranking averages an AP of 0.53, not 0.40.
 
 - **Precision depends on the class balance, while the ROC curve does not.**
 
@@ -232,6 +232,21 @@ $$
 P\big( y = 1 \mid \hat{p}(\mathbf{x}) = p \big) = p \quad \text{for every } p
 $$
 
+The condition reads: among the samples to which the model gives probability $p$, a fraction $p$ is actually positive, and this holds at every level of $p$, not only on average.
+
+**Example:** grouping 1,000 test samples by their predicted probability gives:
+
+| Model's prediction $p$ | Samples given $p$ | Actually positive | Observed fraction |
+| --- | --- | --- | --- |
+| 0.1 | 400 | 40 | 0.10 |
+| 0.5 | 200 | 100 | 0.50 |
+| 0.8 | 300 | 240 | 0.80 |
+| 0.95 | 100 | 95 | 0.95 |
+
+In every row the observed fraction equals the prediction, so this model is calibrated. An overconfident model would instead have, for example, only 70 positives among the 100 samples given 0.95.
+
+Calibration alone is not enough: a model that gives every sample, positive or negative, the same probability, equal to the fraction of positives in the data, is calibrated, because that one prediction is correct on average, but it cannot tell any two samples apart, so its AUC is 0.5.
+
 A reliability diagram groups the predictions into bins by predicted probability and plots the observed fraction of positives in each bin against the mean prediction. A calibrated model lies on the diagonal. The expected calibration error (ECE) and the Brier score summarize it:
 
 $$
@@ -239,6 +254,10 @@ $$
 $$
 
 where $n_b$ is the number of samples in bin $b$, $\bar{p} _b$ is their mean predicted probability and $\bar{y} _b$ is their observed fraction of positives.
+
+The figure shows the three typical shapes on synthetic data whose labels are drawn from known probabilities: an overconfident model's curve is flatter than the diagonal, because its predictions are more extreme than the truth, and an underconfident model's curve is steeper. All three rank the samples identically.
+
+![Reliability diagrams and histograms of predicted probabilities for a calibrated, an overconfident and an underconfident model with the same ranking](../assets/calibration-shapes.png)
 
 - **A model can rank well and still be badly calibrated.**
 
@@ -254,9 +273,9 @@ where $n_b$ is the number of samples in bin $b$, $\bar{p} _b$ is their mean pred
 
 - **ECE depends on the binning and hides errors in sparse bins.**
 
-    Each bin is weighted by its number of samples. On imbalanced data most predictions fall in the lowest bins, so a large gap at high probabilities, where few samples lie, barely changes the ECE. The Brier score needs no bins and mixes calibration with how well the model separates the classes.
+    Each bin is weighted by its number of samples. On imbalanced data most predictions fall in the lowest bins, so a large gap at high probabilities, where few samples lie, barely changes the ECE. The Brier score needs no bins and mixes calibration with how well the model separates the classes. Predicting the positive rate $\pi$ for every sample gives a Brier score of $\pi (1 - \pi)$, which is the score to beat.
 
-**Example:** the overfitted model in [Code](#code) is overconfident: Platt scaling fitted on a validation set gives $a = 0.29$, which shrinks its logits, and reduces the ECE on the test set from 0.053 to 0.011 and the Brier score from 0.056 to 0.043, with the same AUC.
+**Example:** the overfitted model in [Code](#code) is overconfident: its Brier score of 0.056 is worse than the 0.055 of always predicting the positive rate. Platt scaling fitted on a validation set gives $a = 0.29$, which shrinks its logits, and reduces the ECE on the test set from 0.053 to 0.011 and the Brier score to 0.043, with the same AUC. The reliability diagram in [Code](#code) shows both.
 
 **In ML:** probabilities that are passed on to other components must be calibrated, for example a detector's confidence used by a tracker, a grasp-success probability used to choose between grasps, or the uncertainty that decides when a robot asks for help (Phases 6 to 8).
 
@@ -266,7 +285,10 @@ where $n_b$ is the number of samples in bin $b$, $\bar{p} _b$ is their mean pred
 | --- | --- | --- |
 | MSE and RMSE | $\frac{1}{n} \sum_i (y_i - \hat{y} _i)^2$ and its square root | Minimized by predicting the conditional mean; large errors dominate. RMSE is in the units of $y$. |
 | MAE | $\frac{1}{n} \sum_i \lvert y_i - \hat{y} _i \rvert$ | Minimized by predicting the conditional median; less sensitive to outliers. |
-| $R^2$ | $1 - \frac{\sum_i (y_i - \hat{y} _i)^2}{\sum_i (y_i - \bar{y})^2}$ | The fraction of the variance explained, compared with always predicting the mean. It is negative for a model worse than that. |
+| Huber (smooth L1) | $\frac{1}{2} e^2$ if $\lvert e \rvert \leq \delta$, else $\delta (\lvert e \rvert - \frac{1}{2} \delta)$, with $e = y - \hat{y}$ | Quadratic for small errors and linear for large ones: smooth near zero like MSE, robust to outliers like MAE. Used for box regression in object detection. |
+| $R^2$ | $1 - \frac{\sum_i (y_i - \hat{y} _i)^2}{\sum_i (y_i - \bar{y})^2}$ | Equal to $1 - \text{MSE}/\text{Var}(y)$: the fraction of the variance explained, compared with always predicting the mean, which scores 0. It is negative for a model worse than that. |
+
+**Example:** for the targets 1, 2, 3, 4 and 100, the constant with the lowest MSE is the mean, 22, and the constant with the lowest MAE is the median, 3. The single outlier moves the MSE answer far from most of the data, but does not move the MAE answer.
 
 - **Report the metric that matches the cost of errors, and train with the matching loss.**
 
