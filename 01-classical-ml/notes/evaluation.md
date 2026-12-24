@@ -348,11 +348,11 @@ $$
 | 3 | 6 | 6.9 | 0 | 0.9 | −0.9 |
 | 4 | 9 | 8.7 | 3 | 2.7 | 0.3 |
 
-Squaring and summing each column gives $\text{SS}_{\text{tot}} = 18$, $\text{SS}_{\text{reg}} = 16.2$ and $\text{SS}_{\text{res}} = 1.8$, and indeed $16.2 + 1.8 = 18$. The line explains $16.2/18 = 90\%$ of the variation and leaves 10% unexplained, so $R^2 = 0.9$.
+Squaring and summing each column gives $\text{SS} _{\text{tot}} = 18$, $\text{SS} _{\text{reg}} = 16.2$ and $\text{SS} _{\text{res}} = 1.8$, and indeed $16.2 + 1.8 = 18$. The line explains $16.2/18$, or 90%, of the variation and leaves 10% unexplained, so $R^2 = 0.9$.
 
 - **On test data, $R^2$ is a relative error, not a share.**
 
-    On test data, or for a model not fitted by least squares with a bias, the cross term is generally not zero and the parts do not add up. $R^2 = 1 - \text{SS}_{\text{res}} / \text{SS}_{\text{tot}}$ is then the model's squared error relative to predicting the mean, which is why it can be negative.
+    On test data, or for a model not fitted by least squares with a bias, the cross term is generally not zero and the parts do not add up. $R^2 = 1 - \text{SS} _{\text{res}} / \text{SS} _{\text{tot}}$ is then the model's squared error relative to predicting the mean, which is why it can be negative.
 
 - **$R^2$ has no units and grows with the spread of the targets.**
 
