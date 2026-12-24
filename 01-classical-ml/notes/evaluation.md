@@ -281,14 +281,41 @@ The figure shows the three typical shapes on synthetic data whose labels are dra
 
 ### 6. Regression metrics
 
-| Metric | Formula | Notes |
-| --- | --- | --- |
-| MSE and RMSE | $\frac{1}{n} \sum_i (y_i - \hat{y} _i)^2$ and its square root | Minimized by predicting the conditional mean; large errors dominate. RMSE is in the units of $y$. |
-| MAE | $\frac{1}{n} \sum_i \lvert y_i - \hat{y} _i \rvert$ | Minimized by predicting the conditional median; less sensitive to outliers. |
-| Huber (smooth L1) | $\frac{1}{2} e^2$ if $\lvert e \rvert \leq \delta$, else $\delta (\lvert e \rvert - \frac{1}{2} \delta)$, with $e = y - \hat{y}$ | Quadratic for small errors and linear for large ones: smooth near zero like MSE, robust to outliers like MAE. Used for box regression in object detection. |
-| $R^2$ | $1 - \frac{\sum_i (y_i - \hat{y} _i)^2}{\sum_i (y_i - \bar{y})^2}$ | Equal to $1 - \text{MSE}/\text{Var}(y)$: the fraction of the variance explained, compared with always predicting the mean, which scores 0. It is negative for a model worse than that. |
+A regression model predicts a number $\hat{y}_i$ for each target $y_i$, and each metric below is computed from the errors $y_i - \hat{y}_i$.
+
+#### MSE and RMSE
+
+$$
+\text{MSE} = \frac{1}{n} \sum_{i=1}^{n} (y_i - \hat{y} _i)^2, \qquad \text{RMSE} = \sqrt{\text{MSE}}
+$$
+
+Squaring makes large errors dominate: one error of 10 adds as much as one hundred errors of 1. A model trained with MSE predicts the conditional mean of $y$ given $\mathbf{x}$, because the constant $c$ that minimizes $\frac{1}{n} \sum_i (y_i - c)^2$ is the mean. RMSE is in the units of $y$, which makes it easier to read.
+
+#### MAE
+
+$$
+\text{MAE} = \frac{1}{n} \sum_{i=1}^{n} \lvert y_i - \hat{y} _i \rvert
+$$
+
+Every error counts in proportion to its size, so outliers matter less than in MSE. A model trained with MAE predicts the conditional median, because the constant that minimizes the MAE has as many targets below it as above it. Its gradient is $\pm 1$ whatever the size of the error, so it does not shrink near the optimum.
 
 **Example:** for the targets 1, 2, 3, 4 and 100, the constant with the lowest MSE is the mean, 22, and the constant with the lowest MAE is the median, 3. The single outlier moves the MSE answer far from most of the data, but does not move the MAE answer.
+
+#### Huber loss
+
+$$
+L_\delta(e) = \frac{1}{2} e^2 \quad \text{if } \lvert e \rvert \leq \delta, \qquad L_\delta(e) = \delta \Big( \lvert e \rvert - \frac{1}{2} \delta \Big) \quad \text{otherwise}
+$$
+
+where $e = y - \hat{y}$. The Huber loss behaves like MSE for small errors and like MAE for large ones. Its gradient is $e$ when $\lvert e \rvert \leq \delta$ and $\pm \delta$ beyond, so an outlier pulls on the model with a bounded force, while small errors keep a gradient that shrinks to zero. The threshold $\delta$ is in the units of $y$. Object detectors use it, as smooth L1 with $\delta = 1$, for box regression (Phase 2).
+
+#### R²
+
+$$
+R^2 = 1 - \frac{\sum_i (y_i - \hat{y} _i)^2}{\sum_i (y_i - \bar{y})^2} = 1 - \frac{\text{MSE}}{\text{Var}(y)}
+$$
+
+$R^2$ compares the model with always predicting the mean $\bar{y}$, which scores 0. A perfect model scores 1, and a model worse than the mean scores below 0. For least squares with a bias, on its training data, each deviation splits as $y_i - \bar{y} = (\hat{y} _i - \bar{y}) + (y_i - \hat{y} _i)$ and the squared parts add up, so $R^2$ is the share of the variance of $y$ that the model explains. $R^2$ has no units and grows with the spread of the targets, so report RMSE or MAE alongside it.
 
 - **Report the metric that matches the cost of errors, and train with the matching loss.**
 
