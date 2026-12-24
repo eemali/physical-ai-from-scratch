@@ -326,21 +326,15 @@ $\text{SS} _{\text{res}}$ is the squared error of the model and $\text{SS} _{\te
 
 1. Each target's deviation from the mean splits into the part the model predicts and the residual:
 
-$$
-\underbrace{y_i - \bar{y}}_{\text{distance from the mean}} = \underbrace{(\hat{y} _i - \bar{y})}_{\text{part the model predicts}} + \underbrace{(y_i - \hat{y} _i)}_{\text{residual}}
-$$
+$$\underbrace{y_i - \bar{y}}_{\text{distance from the mean}} = \underbrace{(\hat{y} _i - \bar{y})}_{\text{part the model predicts}} + \underbrace{(y_i - \hat{y} _i)}_{\text{residual}}$$
 
 2. Squaring and summing gives the two sums plus a cross term, $2 \sum_i (\hat{y} _i - \bar{y})(y_i - \hat{y} _i)$. For least squares with a bias, this cross term is zero, because the residuals are orthogonal to every column of the design matrix, including the column of ones, and therefore to the predictions. This is the projection picture of [linear regression](linear-regression.md): $\hat{\mathbf{y}}$ is the projection of $\mathbf{y}$, and the squared lengths add up like Pythagoras.
 
-$$
-\sum_i (y_i - \bar{y})^2 = \sum_i (\hat{y} _i - \bar{y})^2 + \sum_i (y_i - \hat{y} _i)^2, \qquad \text{SS}_{\text{tot}} = \text{SS}_{\text{reg}} + \text{SS}_{\text{res}}
-$$
+$$\sum_i (y_i - \bar{y})^2 = \sum_i (\hat{y} _i - \bar{y})^2 + \sum_i (y_i - \hat{y} _i)^2, \qquad \text{SS}_{\text{tot}} = \text{SS}_{\text{reg}} + \text{SS}_{\text{res}}$$
 
 3. Dividing by $\text{SS} _{\text{tot}}$ turns the two parts into shares that sum to 1:
 
-$$
-1 = \underbrace{\frac{\text{SS}_{\text{reg}}}{\text{SS}_{\text{tot}}}}_{\text{explained share}} + \underbrace{\frac{\text{SS}_{\text{res}}}{\text{SS}_{\text{tot}}}}_{\text{unexplained share}} \quad \Rightarrow \quad R^2 = \frac{\text{SS}_{\text{reg}}}{\text{SS}_{\text{tot}}}
-$$
+$$1 = \underbrace{\frac{\text{SS}_{\text{reg}}}{\text{SS}_{\text{tot}}}}_{\text{explained share}} + \underbrace{\frac{\text{SS}_{\text{res}}}{\text{SS}_{\text{tot}}}}_{\text{unexplained share}} \quad \Rightarrow \quad R^2 = \frac{\text{SS}_{\text{reg}}}{\text{SS}_{\text{tot}}}$$
 
 </details>
 
