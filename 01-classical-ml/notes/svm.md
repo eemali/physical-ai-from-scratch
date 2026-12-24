@@ -14,19 +14,23 @@
 
 ## Core
 
-Labels are written as $y \in \lbrace -1, +1 \rbrace$, and the classifier predicts the sign of $f(\mathbf{x}) = \mathbf{w}^\top \mathbf{x} + b$. The product $y f(\mathbf{x})$ is the margin of a sample: it is positive when the sample is classified correctly, and larger when it lies further on the correct side.
+The training data are $n$ pairs $(\mathbf{x} _1, y_1), \dots, (\mathbf{x} _n, y_n)$. Each $\mathbf{x} _i$ is a $p$-dimensional real vector, and each label $y_i$ is $+1$ or $-1$, marking the class of the sample. The goal is the maximum-margin hyperplane: the hyperplane that separates the samples with $y_i = +1$ from those with $y_i = -1$ and is as far as possible from the closest sample of either class.
+
+A linear classifier predicts the sign of the score $f(\mathbf{x}) = \mathbf{w}^\top \mathbf{x} + b$. The product $y_i f(\mathbf{x} _i)$ is called the margin of a sample: it is positive when the sample is classified correctly, negative when it is not, and larger the further the sample lies on its side.
 
 ### 1. Maximum margin
 
-The distance of a point $\mathbf{x}$ from the hyperplane $\mathbf{w}^\top \mathbf{x} + b = 0$ is $\lvert \mathbf{w}^\top \mathbf{x} + b \rvert / \lVert \mathbf{w} \rVert$. Scaling $\mathbf{w}$ and $b$ does not move the hyperplane, so they can be scaled until the closest samples have $y_i f(\mathbf{x} _i) = 1$. The margin on each side is then $1 / \lVert \mathbf{w} \rVert$, and maximizing it gives the hard-margin SVM:
+The decision boundary is the hyperplane where the score is zero, $\mathbf{w}^\top \mathbf{x} + b = 0$. The vector $\mathbf{w}$ is perpendicular to it, and $b$ shifts it away from the origin.
+
+If the classes can be separated, two parallel hyperplanes, $\mathbf{w}^\top \mathbf{x} + b = +1$ and $\mathbf{w}^\top \mathbf{x} + b = -1$, can be placed so that no sample lies between them. The region between them is the margin, and the maximum-margin hyperplane lies halfway between them. Scaling $\mathbf{w}$ and $b$ together does not move a hyperplane, so they can always be scaled until the closest samples lie exactly on these two lines.
+
+Moving a distance $d$ along the unit normal $\mathbf{w} / \lVert \mathbf{w} \rVert$ raises $f$ by $d \lVert \mathbf{w} \rVert$, so going from the line $-1$ to the line $+1$ needs $d = 2 / \lVert \mathbf{w} \rVert$. This is the margin width. Every sample must lie on the correct side of the margin, $\mathbf{w}^\top \mathbf{x} _i + b \geq 1$ when $y_i = +1$ and $\mathbf{w}^\top \mathbf{x} _i + b \leq -1$ when $y_i = -1$, which combine into $y_i (\mathbf{w}^\top \mathbf{x} _i + b) \geq 1$. Maximizing the width $2 / \lVert \mathbf{w} \rVert$ is the same as minimizing $\frac{1}{2} \lVert \mathbf{w} \rVert^2$, the L2 penalty of [logistic regression](logistic-regression.md), which gives the hard-margin SVM:
 
 $$
 \min_{\mathbf{w}, b} \frac{1}{2} \lVert \mathbf{w} \rVert^2 \quad \text{subject to} \quad y_i (\mathbf{w}^\top \mathbf{x} _i + b) \geq 1 \text{ for every } i
 $$
 
-- **The margin width is $2 / \lVert \mathbf{w} \rVert$, so a large margin means small weights.**
-
-    The constraints fix the closest samples at $f(\mathbf{x}) = \pm 1$, and the two lines $f(\mathbf{x}) = +1$ and $f(\mathbf{x}) = -1$ are $2 / \lVert \mathbf{w} \rVert$ apart. Minimizing $\lVert \mathbf{w} \rVert^2$ is therefore the same as maximizing the width, and it is also the L2 penalty of [logistic regression](logistic-regression.md).
+![Maximum-margin hyperplane with the two margin hyperplanes, the normal vector w, the margin width 2 over the norm of w, and the support vectors](../assets/svm-max-margin.png)
 
 - **A large margin makes the classifier robust.**
 
