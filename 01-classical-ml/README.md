@@ -7,6 +7,7 @@ This phase covers the classical models that later phases build on, at the depth 
 | [Linear regression](notes/linear-regression.md) | Least squares, the normal equations and projection, gradient descent, MSE as maximum likelihood, assumptions | [`linear_regression.py`](code/linear_regression.py) |
 | [Logistic regression and regularization](notes/logistic-regression.md) | Sigmoid and log-odds, cross-entropy and its gradient, separable data, L1 and L2 regularization, softmax for several classes | [`logistic_regression.py`](code/logistic_regression.py) |
 | [Evaluation and calibration](notes/evaluation.md) | Precision, recall and F1, ROC and precision–recall curves, choosing a threshold, calibration and Platt scaling, regression metrics, validation splits and leakage | [`evaluation.py`](code/evaluation.py) |
+| [Support vector machines](notes/svm.md) | Hard and soft margins, hinge loss, the dual and support vectors, the kernel trick, comparison with logistic regression | [`svm.py`](code/svm.py) |
 
 ## Notes still to write
 
@@ -14,7 +15,6 @@ Each of these questions moves into its note when the note is written.
 
 | Topic | Interview questions to answer |
 | --- | --- |
-| SVM | What is the kernel trick, and when would an SVM with an RBF kernel overfit? |
 | Decision trees and ensembles | How does a decision tree choose a split, and how do Gini impurity and entropy compare? How do bagging and boosting differ in what they reduce? |
 | Unsupervised learning: PCA, k-means and Gaussian mixtures | How does PCA relate to the SVD, and how do you choose the number of components? How does k-means work, and what are its failure modes? How does EM fit a Gaussian mixture model, and how is it related to k-means? |
 

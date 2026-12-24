@@ -86,6 +86,7 @@ nav:
       - Linear regression: 01-classical-ml/notes/linear-regression.md
       - Logistic regression: 01-classical-ml/notes/logistic-regression.md
       - Evaluation and calibration: 01-classical-ml/notes/evaluation.md
+      - Support vector machines: 01-classical-ml/notes/svm.md
   - Templates:
       - Paper summary: templates/paper-summary.md
       - Concept note: templates/concept-note.md
