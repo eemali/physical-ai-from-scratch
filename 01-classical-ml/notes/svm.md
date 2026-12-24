@@ -37,7 +37,7 @@ $$
 2. For a separating hyperplane, the smallest margin $m = \min_i y_i f(\mathbf{x} _i)$ is positive. Dividing $\mathbf{w}$ and $b$ by $m$ makes it exactly 1, so the closest samples lie on $f(\mathbf{x}) = \pm 1$ and all others have $y_i f(\mathbf{x} _i) > 1$. Without this choice, $\lVert \mathbf{w} \rVert$ could be made as small as desired without changing the hyperplane, and minimizing it would mean nothing.
 3. Moving from $\mathbf{x}$ a distance $d$ along the unit normal $\mathbf{u} = \mathbf{w} / \lVert \mathbf{w} \rVert$ changes the score by $d \lVert \mathbf{w} \rVert$:
 
-$$f(\mathbf{x} + d\mathbf{u}) = \mathbf{w}^\top \mathbf{x} + b + d \, \mathbf{w}^\top \mathbf{w} / \lVert \mathbf{w} \rVert = f(\mathbf{x}) + d \lVert \mathbf{w} \rVert$$
+$$f(\mathbf{x} + d\mathbf{u}) = \mathbf{w}^\top \mathbf{x} + b + d \mathbf{w}^\top \mathbf{w} / \lVert \mathbf{w} \rVert = f(\mathbf{x}) + d \lVert \mathbf{w} \rVert$$
 
 4. Moving along the normal is the shortest path between parallel lines, so distances follow from how much the score must change. Two parallel lines $f(\mathbf{x}) = c_1$ and $f(\mathbf{x}) = c_2$ are therefore $\lvert c_2 - c_1 \rvert / \lVert \mathbf{w} \rVert$ apart, and a point $\mathbf{x}$ lies $\lvert f(\mathbf{x}) \rvert / \lVert \mathbf{w} \rVert$ from the hyperplane $f = 0$. For the margin lines $c_1 = -1$ and $c_2 = +1$, the width is $2 / \lVert \mathbf{w} \rVert$, and each margin line lies $1 / \lVert \mathbf{w} \rVert$ from the hyperplane.
 
