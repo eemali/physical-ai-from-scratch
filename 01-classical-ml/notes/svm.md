@@ -1,0 +1,266 @@
+# Support vector machines
+
+**Phase:** 1 · **Code:** [`svm.py`](../code/svm.py) · **Related:** [logistic regression](logistic-regression.md), [evaluation](evaluation.md), [optimization](../../00-math/notes/optimization.md)
+
+> [!NOTE]
+> A support vector machine (SVM) is a linear classifier that places its boundary as far as possible from both classes. This note covers the maximum margin, the soft margin and the hinge loss, the dual problem and support vectors, the kernel trick, and how an SVM compares with logistic regression.
+
+## Introduction
+
+- **Idea:** among all hyperplanes that separate the classes, choose the one with the largest distance to the nearest samples on either side.
+- **Support vectors:** the solution depends only on the samples on or inside the margin; all other samples can move without changing it.
+- **Kernels:** the method uses the data only through dot products, so replacing them with a kernel gives non-linear boundaries without computing new features.
+- **Today:** SVMs remain strong on small datasets with fixed features. On large datasets and raw signals, neural networks have replaced them, but the hinge loss, the margin and the kernel idea still appear across machine learning.
+
+## Core
+
+Labels are written as $y \in \lbrace -1, +1 \rbrace$, and the classifier predicts the sign of $f(\mathbf{x}) = \mathbf{w}^\top \mathbf{x} + b$. The product $y f(\mathbf{x})$ is the margin of a sample: it is positive when the sample is classified correctly, and larger when it lies further on the correct side.
+
+### 1. Maximum margin
+
+The distance of a point $\mathbf{x}$ from the hyperplane $\mathbf{w}^\top \mathbf{x} + b = 0$ is $\lvert \mathbf{w}^\top \mathbf{x} + b \rvert / \lVert \mathbf{w} \rVert$. Scaling $\mathbf{w}$ and $b$ does not move the hyperplane, so they can be scaled until the closest samples have $y_i f(\mathbf{x} _i) = 1$. The margin on each side is then $1 / \lVert \mathbf{w} \rVert$, and maximizing it gives the hard-margin SVM:
+
+$$
+\min_{\mathbf{w}, b} \frac{1}{2} \lVert \mathbf{w} \rVert^2 \quad \text{subject to} \quad y_i (\mathbf{w}^\top \mathbf{x} _i + b) \geq 1 \text{ for every } i
+$$
+
+- **The margin width is $2 / \lVert \mathbf{w} \rVert$, so a large margin means small weights.**
+
+    The constraints fix the closest samples at $f(\mathbf{x}) = \pm 1$, and the two lines $f(\mathbf{x}) = +1$ and $f(\mathbf{x}) = -1$ are $2 / \lVert \mathbf{w} \rVert$ apart. Minimizing $\lVert \mathbf{w} \rVert^2$ is therefore the same as maximizing the width, and it is also the L2 penalty of [logistic regression](logistic-regression.md).
+
+- **A large margin makes the classifier robust.**
+
+    Small changes in a sample, such as noise in a sensor reading, do not move it across a boundary that is far from every training sample. Generalization bounds for SVMs depend on the margin rather than on the number of features, which is why SVMs work well with many features and few samples.
+
+- **Only the support vectors define the solution.**
+
+    The support vectors are the samples that lie exactly on the margin. Removing or moving any other sample, as long as it stays outside the margin, does not change the hyperplane.
+
+- **Logistic regression on separable data converges to the same direction.**
+
+    Without regularization, gradient descent on the logistic loss grows the weights forever, but their direction approaches the maximum-margin hyperplane (see section 4 of the [logistic regression](logistic-regression.md) note).
+
+### 2. Soft margin and hinge loss
+
+Real data is rarely separable, so the soft-margin SVM allows each sample a slack $\xi_i \geq 0$, with the constraint $y_i f(\mathbf{x} _i) \geq 1 - \xi_i$, and pays $C$ for each unit of slack. At the optimum, $\xi_i = \max(0, 1 - y_i f(\mathbf{x} _i))$, which turns the problem into an unconstrained loss:
+
+$$
+\min_{\mathbf{w}, b} \frac{1}{2} \lVert \mathbf{w} \rVert^2 + C \sum_{i=1}^{n} \max\big(0, 1 - y_i f(\mathbf{x} _i)\big)
+$$
+
+The second term is the hinge loss. Its subgradient comes only from the samples with $y_i f(\mathbf{x} _i) < 1$: $\mathbf{w} - C \sum_i y_i \mathbf{x} _i$ for the weights and $-C \sum_i y_i$ for the bias, summed over those samples.
+
+![Hinge, logistic and 0-1 losses as functions of the margin](../assets/svm-losses.png)
+
+- **The hinge loss is zero once a sample is beyond the margin, while the logistic loss is never zero.**
+
+    A sample with $y f(\mathbf{x}) \geq 1$ costs nothing and has no gradient, so the SVM ignores all samples that are classified with enough margin. The logistic loss keeps decreasing for every sample, so every sample keeps pulling on the weights. Both losses are convex upper bounds of the 0-1 loss, which counts errors but cannot be optimized by gradients.
+
+- **$C$ trades the margin width against margin violations.**
+
+    A large $C$ makes violations expensive, so the margin narrows to fit the training data, which can overfit. A small $C$ allows more violations and keeps a wide margin, which can underfit. Dividing the objective by $Cn$ gives the mean hinge loss plus $\frac{\lambda}{2} \lVert \mathbf{w} \rVert^2$ with $\lambda = 1/(Cn)$, so $C$ plays the role of an inverse regularization strength.
+
+- **With a soft margin, the support vectors are all the samples on or inside the margin.**
+
+    They include the samples on the margin, those inside it, and those on the wrong side of the boundary.
+
+**Example:** on two overlapping Gaussian blobs of 200 samples, the linear SVM with $C = 1$ has a margin width of 1.09, uses 23 support vectors and classifies 96.5% of the training samples correctly.
+
+![Linear SVM on two blobs, with the boundary, the two margin lines and the 23 support vectors circled](../assets/svm-margin.png)
+
+### 3. Dual problem and support vectors
+
+The SVM is usually solved in its dual form, which comes from the Lagrangian of the constrained problem:
+
+$$
+\max_{\boldsymbol{\alpha}} \sum_{i=1}^{n} \alpha_i - \frac{1}{2} \sum_{i=1}^{n} \sum_{j=1}^{n} \alpha_i \alpha_j y_i y_j \mathbf{x} _i^\top \mathbf{x} _j \quad \text{subject to} \quad 0 \leq \alpha_i \leq C, \quad \sum_{i=1}^{n} \alpha_i y_i = 0
+$$
+
+- **The weights are a weighted sum of the support vectors.**
+
+    The solution is $\mathbf{w} = \sum_i \alpha_i y_i \mathbf{x} _i$, and $\alpha_i > 0$ only for the support vectors, so the prediction is $f(\mathbf{x}) = \sum_{i \in \text{SV}} \alpha_i y_i \mathbf{x} _i^\top \mathbf{x} + b$.
+
+- **The dual uses the data only through dot products.**
+
+    Both the training problem and the prediction contain the samples only as $\mathbf{x} _i^\top \mathbf{x} _j$. This is what makes the kernel trick of section 4 possible.
+
+<details markdown="1">
+<summary>Derivation of the dual for the hard margin</summary>
+
+1. The Lagrangian adds one multiplier $\alpha_i \geq 0$ per constraint: $L = \frac{1}{2} \lVert \mathbf{w} \rVert^2 - \sum_i \alpha_i \big( y_i (\mathbf{w}^\top \mathbf{x} _i + b) - 1 \big)$.
+2. Setting the gradient with respect to $\mathbf{w}$ to zero gives $\mathbf{w} = \sum_i \alpha_i y_i \mathbf{x} _i$, and setting the derivative with respect to $b$ to zero gives $\sum_i \alpha_i y_i = 0$.
+3. Substituting both back into $L$ removes $\mathbf{w}$ and $b$ and leaves the dual objective above, with $\alpha_i \geq 0$.
+4. At the optimum, each term $\alpha_i \big( y_i f(\mathbf{x} _i) - 1 \big)$ is zero (complementary slackness), so $\alpha_i > 0$ only for samples with $y_i f(\mathbf{x} _i) = 1$, which are the support vectors.
+5. For the soft margin, the same steps with the slack variables give the same dual with the extra upper bound $\alpha_i \leq C$.
+
+</details>
+
+### 4. Kernel trick
+
+A kernel is a function $k(\mathbf{x}, \mathbf{z}) = \boldsymbol{\phi}(\mathbf{x})^\top \boldsymbol{\phi}(\mathbf{z})$ that equals a dot product after some feature map $\boldsymbol{\phi}$. Replacing every $\mathbf{x} _i^\top \mathbf{x} _j$ in the dual with $k(\mathbf{x} _i, \mathbf{x} _j)$ trains a linear SVM on the features $\boldsymbol{\phi}(\mathbf{x})$, whose boundary is non-linear in $\mathbf{x}$:
+
+$$
+f(\mathbf{x}) = \sum_{i \in \text{SV}} \alpha_i y_i k(\mathbf{x} _i, \mathbf{x}) + b
+$$
+
+The two common kernels are the polynomial kernel, $k(\mathbf{x}, \mathbf{z}) = (1 + \mathbf{x}^\top \mathbf{z})^p$, and the RBF (Gaussian) kernel, $k(\mathbf{x}, \mathbf{z}) = \exp(-\gamma \lVert \mathbf{x} - \mathbf{z} \rVert^2)$, whose feature space has infinitely many dimensions.
+
+- **A kernel computes a dot product of features without computing the features.**
+
+    For two-dimensional inputs, $(\mathbf{x}^\top \mathbf{z})^2 = \boldsymbol{\phi}(\mathbf{x})^\top \boldsymbol{\phi}(\mathbf{z})$ with $\boldsymbol{\phi}(\mathbf{x}) = [x_1^2 \enspace \sqrt{2} x_1 x_2 \enspace x_2^2]^\top$. The kernel needs one dot product and one square, while the explicit features grow quickly with the input dimension and the degree, and for the RBF kernel cannot be written out at all.
+
+- **$\gamma$ sets how far each support vector reaches, and a large $\gamma$ overfits.**
+
+    The RBF kernel falls off over a distance of about $1/\sqrt{\gamma}$. With a small $\gamma$, each support vector influences a wide region and the boundary is smooth, close to linear. With a large $\gamma$, each support vector influences only its close neighbors, so the boundary wraps around individual training samples. $C$ and $\gamma$ are tuned together, on a log-scale grid with cross-validation (see section 7 of the [evaluation](evaluation.md) note).
+
+- **Kernel SVMs do not scale to large datasets.**
+
+    Training uses the $n \times n$ kernel matrix, which needs memory proportional to $n^2$ and time between $n^2$ and $n^3$, and each prediction costs one kernel evaluation per support vector. For large datasets, a linear SVM, approximate kernel features or a neural network is used instead.
+
+**Example:** on two interleaved moons with 200 training and 1,000 test samples and $C = 1$, the RBF kernel with $\gamma = 0.1$ gives an almost linear boundary that underfits (86% on both sets). $\gamma = 2$ follows the moons (97% training, 95% test). $\gamma = 100$ wraps around single training samples and overfits (99% training, 93% test).
+
+![RBF kernel SVM decision boundaries on two moons for gamma 0.1, 2 and 100](../assets/svm-rbf.png)
+
+**In ML:** before deep learning, a linear SVM on histogram-of-oriented-gradients (HOG) features was the standard pedestrian detector in driver assistance and robotics. Today, SVMs are still a strong baseline on small datasets with fixed features, such as embeddings from a pretrained network.
+
+### 5. SVM compared with logistic regression
+
+| | SVM | Logistic regression |
+| --- | --- | --- |
+| Loss | Hinge, zero beyond the margin | Logistic, never zero |
+| Output | A score $f(\mathbf{x})$, not a probability | A probability $\sigma(f(\mathbf{x}))$ |
+| Solution | Depends only on the support vectors | Depends on every sample |
+| Regularization | $C$, an inverse strength | $\lambda$ |
+| Several classes | One-vs-rest or one-vs-one | Softmax |
+| Non-linear boundaries | Kernels | Feature engineering, or a neural network |
+
+- **SVM scores are not probabilities, but Platt scaling turns them into probabilities.**
+
+    Platt scaling was introduced for SVMs: it fits $\sigma(a f(\mathbf{x}) + b)$ on held-out data (see section 5 of the [evaluation](evaluation.md) note). When calibrated probabilities are needed directly, logistic regression is the simpler choice.
+
+- **Features must be scaled before training an SVM.**
+
+    The margin and the RBF kernel are both measured with Euclidean distances, so a feature with a large range dominates them. Standardizing each feature with the training mean and standard deviation is a required step, not an option.
+
+## Code
+
+[`svm.py`](../code/svm.py) implements a linear soft-margin SVM trained by subgradient descent on the hinge loss, with the subgradient written by hand, and a kernel SVM trained in its kernelized form with autograd, both in PyTorch. It contains its own tests.
+
+```bash
+uv run python 01-classical-ml/code/svm.py   # add --save to rewrite the figures
+uv run pytest 01-classical-ml
+```
+
+The subgradient of the soft-margin objective comes only from the samples inside the margin:
+
+```python
+inside = (y * (X @ w + b) < 1).to(X.dtype)  # samples with margin below 1
+grad_w = w - C * (inside * y) @ X
+grad_b = -C * (inside * y).sum()
+```
+
+The kernel SVM uses the representer form $f(\mathbf{x}) = \sum_j \beta_j k(\mathbf{x} _j, \mathbf{x}) + b$ and minimizes $\frac{1}{2} \boldsymbol{\beta}^\top K \boldsymbol{\beta}$ plus $C$ times the hinge loss, where $\boldsymbol{\beta}^\top K \boldsymbol{\beta}$ is $\lVert \mathbf{w} \rVert^2$ in the feature space. This avoids a special solver for the dual.
+
+The tests check the hand-written subgradient against autograd, check that the linear SVM matches scikit-learn's weights and support vectors, check that the kernel SVM agrees with scikit-learn on at least 97% of the test samples, and check that a large $\gamma$ overfits.
+
+## Interview questions
+
+<!-- Math rules for GitHub: inside answers, use $...$ inline and write a standalone equation on ONE line as $$...$$ (multi-line $$ and ```math blocks break here). Everywhere: never put a backslash before punctuation, because GitHub strips it; write \quad instead of \, or \; and \lbrace \rbrace instead of braces with backslashes. Don't glue inline math to a word or hyphen, keep math out of <summary> titles, and write } _ with a space (not }_) for a subscript after a closing brace, or GitHub may read two of them as italics. Never put a matrix environment such as bmatrix in inline math, because GitHub leaves it raw; write it as a one-line $$...$$ display instead. -->
+
+<details markdown="1">
+<summary>Why does an SVM maximize the margin, and how wide is the margin?</summary>
+
+**A wide margin keeps the boundary far from every training sample, which makes the classifier robust and generalize well; its width is 2 divided by the norm of the weights.**
+
+- The weights and bias are scaled so that the closest samples have $y f(\mathbf{x}) = 1$. The distance from the boundary to each margin line is then $1 / \lVert \mathbf{w} \rVert$.
+- Maximizing $2 / \lVert \mathbf{w} \rVert$ is the same as minimizing $\frac{1}{2} \lVert \mathbf{w} \rVert^2$, which gives a convex problem with one global optimum.
+- Small perturbations of a sample cannot move it across a boundary that is far away, and the generalization bounds depend on the margin rather than on the number of features.
+
+</details>
+
+<details markdown="1">
+<summary>What are support vectors, and why do they matter?</summary>
+
+**They are the training samples on or inside the margin, and they alone define the solution.**
+
+- In the dual, $\mathbf{w} = \sum_i \alpha_i y_i \mathbf{x} _i$ with $\alpha_i > 0$ only for the support vectors, so all other samples have no effect.
+- Removing a sample outside the margin leaves the boundary unchanged.
+- The prediction of a kernel SVM costs one kernel evaluation per support vector, so the number of support vectors sets the prediction cost.
+
+</details>
+
+<details markdown="1">
+<summary>How does the hinge loss differ from the logistic loss?</summary>
+
+**The hinge loss is zero for every sample beyond the margin, while the logistic loss is never zero.**
+
+- The hinge loss is $\max(0, 1 - y f(\mathbf{x}))$, so samples with $y f(\mathbf{x}) \geq 1$ have no loss and no gradient. This gives a sparse solution that depends only on the support vectors.
+- The logistic loss $\log(1 + e^{-y f(\mathbf{x})})$ keeps decreasing, so every sample pulls on the weights. In exchange, it gives probabilities.
+- Both are convex upper bounds of the 0-1 loss, and both grow linearly for badly misclassified samples.
+
+</details>
+
+<details markdown="1">
+<summary>What does the parameter C control in a soft-margin SVM?</summary>
+
+**C sets the price of margin violations, so it trades a wide margin against fitting the training data.**
+
+- A large $C$ makes violations expensive: the margin narrows, fewer training samples are misclassified, and the model can overfit.
+- A small $C$ tolerates violations: the margin stays wide and the model is more regularized, which can underfit.
+- $C$ acts like an inverse regularization strength, $\lambda = 1/(Cn)$, and is chosen by cross-validation on a log scale.
+
+</details>
+
+<details markdown="1">
+<summary>What is the kernel trick, and when would an SVM with an RBF kernel overfit?</summary>
+
+**A kernel computes the dot product of feature vectors without computing the features, so an SVM can learn a non-linear boundary at the cost of a linear one; an RBF kernel overfits when gamma or C is too large.**
+
+- The SVM dual and its predictions use the data only through dot products, so replacing $\mathbf{x} _i^\top \mathbf{x} _j$ with $k(\mathbf{x} _i, \mathbf{x} _j) = \boldsymbol{\phi}(\mathbf{x} _i)^\top \boldsymbol{\phi}(\mathbf{x} _j)$ trains a linear classifier on the features $\boldsymbol{\phi}$.
+- For example, $(\mathbf{x}^\top \mathbf{z})^2$ equals the dot product of the degree-2 features $[x_1^2 \enspace \sqrt{2} x_1 x_2 \enspace x_2^2]^\top$, and the RBF kernel corresponds to infinitely many features.
+- The RBF kernel's reach is about $1/\sqrt{\gamma}$. A large $\gamma$ makes each support vector affect only its close neighbors, so the boundary wraps around single samples; a large $C$ adds to this by punishing every violation.
+- Signs of overfitting are a training accuracy far above the validation accuracy and a large fraction of samples as support vectors.
+
+</details>
+
+<details markdown="1">
+<summary>Why is the SVM often solved in its dual form?</summary>
+
+**The dual uses the data only through dot products, which allows kernels, and its solution shows directly which samples are support vectors.**
+
+- The dual variables $\alpha_i$ are zero for every sample outside the margin, so the solution is sparse.
+- The dual has $n$ variables, one per sample, while the primal has one per feature. The dual is therefore cheaper when the features outnumber the samples, and the primal is cheaper for large datasets with few features.
+- Linear SVMs on large datasets are usually trained in the primal, with subgradient or coordinate methods.
+
+</details>
+
+<details markdown="1">
+<summary>When would you choose an SVM over logistic regression, or the reverse?</summary>
+
+**Choose an SVM for a non-linear boundary on a small dataset with a kernel; choose logistic regression when you need probabilities or have a large dataset.**
+
+- On linearly separable or nearly separable data, the two give similar boundaries, because logistic regression's weights also approach the maximum-margin direction.
+- An SVM ignores samples that are classified with enough margin, which makes it less sensitive to many easy samples; logistic regression uses every sample.
+- Logistic regression gives probabilities directly and extends to several classes with the softmax. An SVM needs Platt scaling for probabilities and one-vs-rest for several classes.
+- Kernel SVMs need memory proportional to $n^2$, so for large datasets a linear model or a neural network is preferred.
+
+</details>
+
+<details markdown="1">
+<summary>How do you get probabilities from an SVM, and why must features be scaled?</summary>
+
+**Fit Platt scaling on held-out data for probabilities; scale the features because margins and kernels depend on Euclidean distances.**
+
+- The SVM score $f(\mathbf{x})$ ranks samples but is not a probability. Platt scaling fits $\sigma(a f(\mathbf{x}) + b)$ on a validation set, without changing the ranking.
+- A feature measured in thousands dominates both $\lVert \mathbf{w} \rVert$ and the distance in the RBF kernel over a feature measured in fractions.
+- Standardizing each feature with the training mean and standard deviation, and applying the same statistics to the test data, avoids this and avoids leakage.
+
+</details>
+
+## References
+
+- *An Introduction to Statistical Learning* (James, Witten, Hastie, Tibshirani), chapter 9 on support vector machines.
+- *Pattern Recognition and Machine Learning* (Bishop), section 7.1 on maximum margin classifiers and the dual.
+- [Cortes and Vapnik, *Support-Vector Networks*](https://doi.org/10.1007/BF00994018) (1995): the soft-margin SVM.
+- [Dalal and Triggs, *Histograms of Oriented Gradients for Human Detection*](https://doi.org/10.1109/CVPR.2005.177) (2005): the HOG features with a linear SVM for pedestrian detection.
+- [scikit-learn user guide on support vector machines](https://scikit-learn.org/stable/modules/svm.html): the formulations, kernels and practical tips used here.
