@@ -148,7 +148,11 @@ $$q(\boldsymbol{\alpha}^\star) \leq L(\mathbf{w}^\star, b^\star, \boldsymbol{\al
 
 The dual's maximum equals the primal's minimum, so the chain starts and ends with the same value, and both inequalities are equalities. The second one gives $\sum_i \alpha_i^\star g_i = 0$. Each term is a product of two non-negative numbers, so the sum is zero only if every term is zero: $\alpha_i^\star g_i = 0$ for every sample. This is complementary slackness. A sample beyond its margin line has $g_i > 0$, so its $\alpha_i^\star$ must be zero, and it has no effect on $\mathbf{w}$. Only a sample on its margin line, with $g_i = 0$, can have $\alpha_i^\star > 0$.
 
-7. **Soft margin.** The slack constraints $\xi_i \geq 0$ get multipliers $\mu_i \geq 0$. Setting the derivative with respect to $\xi_i$ to zero gives $C - \alpha_i - \mu_i = 0$, so $\alpha_i \leq C$, and the terms in $\xi_i$ cancel. The dual is the same, with the added bound $0 \leq \alpha_i \leq C$.
+7. **Soft margin.** The soft-margin problem minimizes $\frac{1}{2} \lVert \mathbf{w} \rVert^2 + C \sum_i \xi_i$ subject to $y_i (\mathbf{w}^\top \mathbf{x} _i + b) \geq 1 - \xi_i$ and $\xi_i \geq 0$. The first constraints get multipliers $\alpha_i \geq 0$, and the slack constraints get multipliers $\mu_i \geq 0$:
+
+    $$L = \frac{1}{2} \lVert \mathbf{w} \rVert^2 + C \sum_i \xi_i - \sum_i \alpha_i \big( y_i (\mathbf{w}^\top \mathbf{x} _i + b) - 1 + \xi_i \big) - \sum_i \mu_i \xi_i$$
+
+    The derivatives with respect to $\mathbf{w}$ and $b$ give the same two results as in step 4. The derivative with respect to $\xi_i$ gives $C - \alpha_i - \mu_i = 0$, so $\alpha_i = C - \mu_i \leq C$. Collecting the terms in $\xi_i$ gives $(C - \alpha_i - \mu_i) \xi_i = 0$, so they cancel, and the dual is the same as in step 5, with the added bound $0 \leq \alpha_i \leq C$. Complementary slackness for the slack constraints gives $\mu_i \xi_i = 0$, so a sample with $\xi_i > 0$, inside the margin or misclassified, has $\mu_i = 0$ and therefore $\alpha_i = C$.
 
 **Example:** for $\min_x x^2$ subject to $x \geq 1$, the Lagrangian $x^2 - \alpha(x - 1)$ is smallest at $x = \alpha / 2$, so $q(\alpha) = \alpha - \frac{\alpha^2}{4}$. Its maximum is at $\alpha = 2$, where $q(2) = 1$ equals the primal minimum at $x = 1$. The constraint is active, so $\alpha > 0$. For the constraint $x \geq -1$, the minimum $x = 0$ already satisfies it, so it would be inactive and get $\alpha = 0$, like a sample beyond the margin.
 
