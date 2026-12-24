@@ -1,6 +1,6 @@
 # Phase 1: Classical ML
 
-This phase covers the classical models that later phases build on, at the depth that interviews test: linear and logistic regression and how to evaluate a model first, then a from-scratch MLP, trees and ensembles, unsupervised learning and SVMs. Each note ends with its own interview questions, and the questions below connect results from more than one note.
+This phase covers the classical models that later phases build on, at the depth that interviews test: linear and logistic regression and how to evaluate a model first, then SVMs, trees and ensembles, and unsupervised learning. Each note ends with its own interview questions, and the questions below connect results from more than one note.
 
 | Note | Covers | Code |
 | --- | --- | --- |
@@ -14,10 +14,9 @@ Each of these questions moves into its note when the note is written.
 
 | Topic | Interview questions to answer |
 | --- | --- |
-| MLP and backpropagation | How does backpropagation work for a two-layer MLP with a softmax output? What is a gradient check, and why is it worth doing on a from-scratch implementation? |
+| SVM | What is the kernel trick, and when would an SVM with an RBF kernel overfit? |
 | Decision trees and ensembles | How does a decision tree choose a split, and how do Gini impurity and entropy compare? How do bagging and boosting differ in what they reduce? |
 | Unsupervised learning: PCA, k-means and Gaussian mixtures | How does PCA relate to the SVD, and how do you choose the number of components? How does k-means work, and what are its failure modes? How does EM fit a Gaussian mixture model, and how is it related to k-means? |
-| SVM | What is the kernel trick, and when would an SVM with an RBF kernel overfit? |
 
 ## Cross-topic interview questions
 

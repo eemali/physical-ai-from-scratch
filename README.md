@@ -16,7 +16,7 @@ flowchart TB
     end
     subgraph A[Deep learning architectures]
         direction LR
-        P2[2. CNNs] --> P3[3. Transformers]
+        P2[2. MLPs and CNNs] --> P3[3. Transformers]
     end
     subgraph M[Foundation models]
         direction LR
@@ -35,7 +35,7 @@ flowchart TB
 | --- | --- |
 | [0. Math foundations](00-math/README.md) | Linear algebra, probability, optimization |
 | [1. Classical ML](01-classical-ml/README.md) | Regression, trees, SVM, evaluation, clustering |
-| 2. CNNs | Training mechanics, ResNet, detection, segmentation, self-supervised vision |
+| 2. MLPs and CNNs | MLP and backpropagation, training mechanics, CNNs and ResNet, detection, segmentation, self-supervised vision |
 | 3. Transformers | Attention, positional encoding, efficiency, ViT |
 | 4. LLMs and VLMs | Scaling, fine-tuning, DPO, CLIP, VLM architectures |
 | 5. Generative models | VAE, diffusion, flow matching |
