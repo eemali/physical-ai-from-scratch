@@ -67,7 +67,7 @@ $$
 \ell(\mathbf{x} _i, y_i) = \max\big(0, 1 - y_i f(\mathbf{x} _i)\big)
 $$
 
-It is zero for a sample on the correct side of its margin line $f(\mathbf{x}) = y_i$, where $y_i f(\mathbf{x} _i) \geq 1$. For any other sample, it equals $\lVert \mathbf{w} \rVert$ times the distance by which the sample lies past that line, using the distances derived in section 1.
+The hinge loss is zero when a sample is classified correctly with a margin of at least 1, that is, when $y_i f(\mathbf{x} _i) \geq 1$. Otherwise it equals $1 - y_i f(\mathbf{x} _i)$, which grows the further the sample lies on the wrong side: a sample just inside the margin has a small loss, a sample on the boundary has a loss of 1, and a misclassified sample has a loss above 1.
 
 The soft-margin SVM minimizes the margin term plus the total hinge loss:
 
@@ -107,7 +107,7 @@ The subgradient of the hinge loss comes only from the samples with $y_i f(\mathb
 
 ### 3. Dual problem and support vectors
 
-The SVM is usually solved in its dual form, which comes from the Lagrangian of the constrained problem:
+The SVM is usually solved in its dual form, which comes from the Lagrangian of the constrained problem. Each sample gets a multiplier $\alpha_i \geq 0$, which measures how strongly that sample holds the boundary in place:
 
 $$
 \max_{\boldsymbol{\alpha}} \sum_{i=1}^{n} \alpha_i - \frac{1}{2} \sum_{i=1}^{n} \sum_{j=1}^{n} \alpha_i \alpha_j y_i y_j \mathbf{x} _i^\top \mathbf{x} _j \quad \text{subject to} \quad 0 \leq \alpha_i \leq C, \quad \sum_{i=1}^{n} \alpha_i y_i = 0
@@ -115,7 +115,11 @@ $$
 
 - **The weights are a weighted sum of the support vectors.**
 
-    The solution is $\mathbf{w} = \sum_i \alpha_i y_i \mathbf{x} _i$, and $\alpha_i > 0$ only for the support vectors, so the prediction is $f(\mathbf{x}) = \sum _{i \in \text{SV}} \alpha_i y_i \mathbf{x} _i^\top \mathbf{x} + b$.
+    The solution is $\mathbf{w} = \sum_i \alpha_i y_i \mathbf{x} _i$, and $\alpha_i > 0$ only for the support vectors, so the prediction is $f(\mathbf{x}) = \sum _{i \in \text{SV}} \alpha_i y_i \mathbf{x} _i^\top \mathbf{x} + b$. The bias follows from any sample on the margin, with $0 < \alpha_i < C$: there $y_i f(\mathbf{x} _i) = 1$, so $b = y_i - \mathbf{w}^\top \mathbf{x} _i$.
+
+- **The value of $\alpha_i$ tells where a sample lies.**
+
+    A sample with $\alpha_i = 0$ lies beyond its margin line and has no effect on the solution. A sample with $0 < \alpha_i < C$ lies exactly on its margin line. A sample with $\alpha_i = C$ lies inside the margin or on the wrong side, which in section 2 means $\xi_i > 0$.
 
 - **The dual uses the data only through dot products.**
 
@@ -126,7 +130,10 @@ $$
 
 1. The Lagrangian adds one multiplier $\alpha_i \geq 0$ per constraint: $L = \frac{1}{2} \lVert \mathbf{w} \rVert^2 - \sum_i \alpha_i \big( y_i (\mathbf{w}^\top \mathbf{x} _i + b) - 1 \big)$.
 2. Setting the gradient with respect to $\mathbf{w}$ to zero gives $\mathbf{w} = \sum_i \alpha_i y_i \mathbf{x} _i$, and setting the derivative with respect to $b$ to zero gives $\sum_i \alpha_i y_i = 0$.
-3. Substituting both back into $L$ removes $\mathbf{w}$ and $b$ and leaves the dual objective above, with $\alpha_i \geq 0$.
+3. Substituting $\mathbf{w} = \sum_i \alpha_i y_i \mathbf{x} _i$ gives $\frac{1}{2} \lVert \mathbf{w} \rVert^2 = \frac{1}{2} \sum_i \sum_j \alpha_i \alpha_j y_i y_j \mathbf{x} _i^\top \mathbf{x} _j$ and $\sum_i \alpha_i y_i \mathbf{w}^\top \mathbf{x} _i = \sum_i \sum_j \alpha_i \alpha_j y_i y_j \mathbf{x} _i^\top \mathbf{x} _j$, while the bias term $b \sum_i \alpha_i y_i$ is zero. What remains is the dual objective:
+
+$$L = \sum_i \alpha_i - \frac{1}{2} \sum_i \sum_j \alpha_i \alpha_j y_i y_j \mathbf{x} _i^\top \mathbf{x} _j$$
+
 4. At the optimum, each term $\alpha_i \big( y_i f(\mathbf{x} _i) - 1 \big)$ is zero (complementary slackness), so $\alpha_i > 0$ only for samples with $y_i f(\mathbf{x} _i) = 1$, which are the support vectors.
 5. For the soft margin, the same steps with the slack variables give the same dual with the extra upper bound $\alpha_i \leq C$.
 
