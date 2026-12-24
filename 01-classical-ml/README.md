@@ -1,11 +1,12 @@
 # Phase 1: Classical ML
 
-This phase covers the classical models that later phases build on, at the depth that interviews test: linear and logistic regression first, then PCA, clustering, trees and ensembles, SVMs and a from-scratch MLP. Each note ends with its own interview questions, and the questions below connect results from more than one note.
+This phase covers the classical models that later phases build on, at the depth that interviews test: linear and logistic regression and how to evaluate a model first, then a from-scratch MLP, trees and ensembles, unsupervised learning and SVMs. Each note ends with its own interview questions, and the questions below connect results from more than one note.
 
 | Note | Covers | Code |
 | --- | --- | --- |
 | [Linear regression](notes/linear-regression.md) | Least squares, the normal equations and projection, gradient descent, MSE as maximum likelihood, assumptions | [`linear_regression.py`](code/linear_regression.py) |
 | [Logistic regression and regularization](notes/logistic-regression.md) | Sigmoid and log-odds, cross-entropy and its gradient, separable data, L1 and L2 regularization, softmax for several classes | [`logistic_regression.py`](code/logistic_regression.py) |
+| [Evaluation and calibration](notes/evaluation.md) | Precision, recall and F1, ROC and precision–recall curves, choosing a threshold, calibration and Platt scaling, regression metrics, validation splits and leakage | [`evaluation.py`](code/evaluation.py) |
 
 ## Notes still to write
 
@@ -13,12 +14,10 @@ Each of these questions moves into its note when the note is written.
 
 | Topic | Interview questions to answer |
 | --- | --- |
-| Evaluation | Why is accuracy misleading on a dataset that is 99% negative, and what would you measure instead? What does it mean for a classifier to be well calibrated, and how would you check it? |
-| PCA | How does PCA relate to the SVD, and how do you choose the number of components? |
-| k-means and Gaussian mixtures | How does k-means work, and what are its failure modes? How does EM fit a Gaussian mixture model, and how is it related to k-means? |
-| Decision trees and ensembles | How does a decision tree choose a split, and how do Gini impurity and entropy compare? How do bagging and boosting differ in what they reduce? |
-| SVM | What is the kernel trick, and when would an SVM with an RBF kernel overfit? |
 | MLP and backpropagation | How does backpropagation work for a two-layer MLP with a softmax output? What is a gradient check, and why is it worth doing on a from-scratch implementation? |
+| Decision trees and ensembles | How does a decision tree choose a split, and how do Gini impurity and entropy compare? How do bagging and boosting differ in what they reduce? |
+| Unsupervised learning: PCA, k-means and Gaussian mixtures | How does PCA relate to the SVD, and how do you choose the number of components? How does k-means work, and what are its failure modes? How does EM fit a Gaussian mixture model, and how is it related to k-means? |
+| SVM | What is the kernel trick, and when would an SVM with an RBF kernel overfit? |
 
 ## Cross-topic interview questions
 
