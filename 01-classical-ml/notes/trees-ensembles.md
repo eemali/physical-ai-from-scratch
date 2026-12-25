@@ -254,11 +254,11 @@ Each tree is trained on what the earlier trees left unexplained, so the trees mu
 
 **Start.** The model predicts the mean of the targets, $(1 + 3 + 8) / 3 = 4$, for every sample, which leaves the residuals −3, −1 and 4.
 
-**Tree 1.** Tree 1 is a regression tree fitted to the residuals −3, −1 and 4, and it has two possible splits. The split "$x \le 2.5$?" separates sample 3, leaving −3 and −1 on one side and 4 on the other. Each leaf predicts the mean residual of its samples, $(-3 - 1) / 2 = -2$ and 4. The tree scores the split by how far each residual is from its leaf's prediction: $(-3 + 2)^2 + (-1 + 2)^2 + (4 - 4)^2 = 1 + 1 + 0 = 2$. The split "$x \le 1.5$?" separates sample 1 instead and would give leaves −3 and $(-1 + 4) / 2 = 1.5$, with score $(-3 + 3)^2 + (-1 - 1.5)^2 + (4 - 1.5)^2 = 0 + 6.25 + 6.25 = 12.5$. Tree 1 therefore uses "$x \le 2.5$?". Adding half of its predictions moves the model to 3, 3 and 6.
+**Tree 1.** Tree 1 is a regression tree fitted to the residuals −3, −1 and 4, and it has two possible splits. The split at $x \le 2.5$ separates sample 3, leaving −3 and −1 on one side and 4 on the other. Each leaf predicts the mean residual of its samples, $(-3 - 1) / 2 = -2$ and 4. The tree scores the split by how far each residual is from its leaf's prediction: $(-3 + 2)^2 + (-1 + 2)^2 + (4 - 4)^2 = 1 + 1 + 0 = 2$. The split at $x \le 1.5$ separates sample 1 instead and would give leaves −3 and $(-1 + 4) / 2 = 1.5$, with score $(-3 + 3)^2 + (-1 - 1.5)^2 + (4 - 1.5)^2 = 0 + 6.25 + 6.25 = 12.5$. Tree 1 therefore uses the split at $x \le 2.5$. Adding half of its predictions moves the model to 3, 3 and 6.
 
-**Tree 2.** Tree 2 is fitted the same way to the new residuals −2, 0 and 2. Here both splits give a score of 2, and the table uses "$x \le 1.5$?", with leaves −2 and $(0 + 2) / 2 = 1$. Adding half of its predictions moves the model to 2, 3.5 and 6.5.
+**Tree 2.** Tree 2 is fitted the same way to the new residuals −2, 0 and 2. Here both splits give a score of 2, and the table uses the split at $x \le 1.5$, with leaves −2 and $(0 + 2) / 2 = 1$. Adding half of its predictions moves the model to 2, 3.5 and 6.5.
 
-**Predicting a new sample.** The trained model is the start value 4, tree 1 ("$x \le 2.5$?": −2 if yes, 4 if no) and tree 2 ("$x \le 1.5$?": −2 if yes, 1 if no):
+**Predicting a new sample.** The trained model is the start value 4, tree 1, which asks whether $x \le 2.5$ and gives −2 if yes and 4 if no, and tree 2, which asks whether $x \le 1.5$ and gives −2 if yes and 1 if no:
 
 | New sample | Tree 1 leaf | Tree 2 leaf | Prediction $F = 4 + 0.5 h_1 + 0.5 h_2$ |
 | --- | --- | --- | --- |
