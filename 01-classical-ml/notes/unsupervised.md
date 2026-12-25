@@ -146,14 +146,29 @@ $$
 r _{ik} = \frac{\pi_k \mathcal{N}(\mathbf{x} _i \mid \boldsymbol{\mu} _k, \boldsymbol{\Sigma} _k)}{\sum _j \pi_j \mathcal{N}(\mathbf{x} _i \mid \boldsymbol{\mu} _j, \boldsymbol{\Sigma} _j)}
 $$
 
-The responsibilities of a sample sum to 1. A sample deep inside one blob has a responsibility close to 1 for it, while a sample between two blobs is shared.
+In words, the numerator is component $k$'s contribution to the density at $\mathbf{x} _i$, and the denominator is the total density $p(\mathbf{x} _i)$, so the responsibility is the fraction of the density at that point that comes from component $k$. In the terms of Bayes' rule, $\pi_k$ is the prior probability of component $k$, the Gaussian is the likelihood of the sample under it, and $r _{ik}$ is the posterior. The responsibilities of a sample sum to 1. A sample deep inside one blob has a responsibility close to 1 for it, while a sample between two blobs is shared.
+
+![A two-component mixture fitted to seven 1D points: the weighted components and their sum, and the responsibilities along x](../assets/gmm-1d.png)
+
+The figure shows a mixture of two Gaussians fitted to the seven points of the worked example below. On the left, the two shaded curves are the weighted components $\pi_k \mathcal{N}(x \mid \mu_k, \sigma_k^2)$, and the black curve, their sum, is $p(x)$. On the right, the responsibilities are the shaded curves' shares of the black curve. Near the left group, almost all the density comes from component 1, and near the right group from component 2. Around $x = 7$, where the two shaded curves cross, the responsibilities switch from one component to the other.
+
+**Fitting means maximizing the likelihood.** The parameters are chosen to make the observed data as probable as possible, which means maximizing the log-likelihood $\log L = \sum _i \log p(\mathbf{x} _i)$ (see maximum likelihood in the [probability](../../00-math/notes/probability.md) note). For a single Gaussian, this has a closed-form answer: the sample mean and covariance. For a mixture, each $\log p(\mathbf{x} _i)$ is the log of a sum over the components. Setting the derivatives to zero gives equations in which each component's answer depends on the responsibilities, which in turn depend on all the parameters, so there is no closed-form solution. EM solves this by iterating.
 
 **EM solves a chicken-and-egg problem.** If the component of every sample were known, each Gaussian could be fitted separately, with the mean and covariance of its own samples. If the Gaussians were known, the responsibilities would follow from the formula above. Expectation–maximization (EM) alternates between the two:
 
 1. Start from initial parameters, usually from a k-means result.
 2. E-step: compute the responsibilities $r _{ik}$ with the current parameters.
-3. M-step: refit each component as a weighted fit, in which every sample counts with its responsibility. With $N_k = \sum _i r _{ik}$, the effective number of samples in component $k$, the new weight is $\pi_k = N_k / n$, the new mean is $\boldsymbol{\mu} _k = \sum _i r _{ik} \mathbf{x} _i / N_k$, and the new covariance is $\boldsymbol{\Sigma} _k = \sum _i r _{ik} (\mathbf{x} _i - \boldsymbol{\mu} _k)(\mathbf{x} _i - \boldsymbol{\mu} _k)^\top / N_k$.
+3. M-step: refit each component with a weighted version of the usual formulas for one Gaussian, in which every sample counts with its responsibility. The table below gives the formulas.
 4. Repeat steps 2 and 3 until the log-likelihood stops improving.
+
+| Quantity | One Gaussian fitted to its own $n$ samples | EM's M-step for component $k$ |
+| --- | --- | --- |
+| Number of samples | $n$ | $N_k = \sum _i r _{ik}$, the effective number |
+| Weight | 1 | $\pi_k = N_k / n$ |
+| Mean | $\frac{1}{n} \sum _i \mathbf{x} _i$ | $\frac{1}{N_k} \sum _i r _{ik} \mathbf{x} _i$ |
+| Covariance | $\frac{1}{n} \sum _i (\mathbf{x} _i - \boldsymbol{\mu})(\mathbf{x} _i - \boldsymbol{\mu})^\top$ | $\frac{1}{N_k} \sum _i r _{ik} (\mathbf{x} _i - \boldsymbol{\mu} _k)(\mathbf{x} _i - \boldsymbol{\mu} _k)^\top$ |
+
+If every responsibility were exactly 0 or 1, $N_k$ would be the number of samples in cluster $k$, and the new mean would be the plain mean of its samples, which is the k-means update step.
 
 **Example:** take the seven 1D points 1, 2, 3, 6, 10, 11 and 12, and two components that start with means 2 and 11, variances 4 and equal weights. In the E-step, the point 6 lies 4 from the first mean and 5 from the second. The variances are equal, so the Gaussian densities are proportional to $e^{-(x - \mu)^2 / 8}$, and its responsibilities are:
 
@@ -173,6 +188,8 @@ In the M-step, component 1 has $N_1 = 3.755$ effective samples and component 2 h
 **Example:** on three long, thin, parallel clusters, k-means cuts across them, while a Gaussian mixture with full covariances fits one ellipse to each cluster and recovers more than 98% of the true labels. EM converges in 39 iterations.
 
 ![k-means and a Gaussian mixture on three elongated clusters, with the mixture's 2-standard-deviation ellipses](../assets/gmm-vs-kmeans.png)
+
+**Using a fitted mixture.** A new point's cluster is the component with the largest responsibility, and the responsibilities also say how certain that choice is. The density $p(\mathbf{x})$ itself flags unusual points: a point far from every component has a very low density, so a threshold on $p(\mathbf{x})$ detects outliers. New samples can be drawn with the two-step story from the start of this section: pick a component with probability $\pi_k$, then draw from its Gaussian.
 
 <details markdown="1">
 <summary>Why each EM iteration never lowers the likelihood</summary>

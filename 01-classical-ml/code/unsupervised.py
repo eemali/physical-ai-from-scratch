@@ -8,7 +8,8 @@ means and covariances from them. The tests compare the results with scikit-learn
 
 Run the demo:    uv run python 01-classical-ml/code/unsupervised.py
 Save figures:    add --save (writes pca-directions.png, pca-digits.png, kmeans-steps.png,
-                 kmeans-failures.png and gmm-vs-kmeans.png to 01-classical-ml/assets/)
+                 kmeans-failures.png, gmm-1d.png and gmm-vs-kmeans.png to
+                 01-classical-ml/assets/)
 Run the tests:   uv run pytest 01-classical-ml
 """
 
@@ -312,6 +313,40 @@ def plot_kmeans_failures(out: Path | None = None) -> None:
     _show_or_save(fig, out)
 
 
+def plot_gmm_1d(out: Path | None = None) -> None:
+    """The worked EM example after one iteration: the weighted components and their sum,
+    and the responsibilities of the two components along x."""
+    import matplotlib.pyplot as plt
+
+    X = torch.tensor([[1.0], [2.0], [3.0], [6.0], [10.0], [11.0], [12.0]], dtype=DTYPE)
+    resp, _ = e_step(
+        X,
+        torch.tensor([0.5, 0.5], dtype=DTYPE),
+        torch.tensor([[2.0], [11.0]], dtype=DTYPE),
+        torch.full((2, 1, 1), 4.0, dtype=DTYPE),
+    )
+    weights, means, covs = m_step(X, resp, reg=0.0)
+    g = torch.linspace(-3, 16, 600, dtype=DTYPE).unsqueeze(1)
+    parts = gmm_log_joint(g, weights, means, covs).exp()
+    x = g.squeeze(1)
+    fig, axes = plt.subplots(1, 2, figsize=(12, 4))
+    ax = axes[0]
+    for j, c in enumerate(["tab:blue", "tab:orange"]):
+        ax.fill_between(x, parts[:, j], color=c, alpha=0.3, label=f"component {j + 1}, weighted")
+    ax.plot(x, parts.sum(1), c="k", lw=2, label="mixture p(x), the sum")
+    ax.plot(X[:, 0], torch.zeros(7), "k|", ms=18, mew=2)
+    ax.set(title="The mixture density is a sum of weighted Gaussians", xlabel="x", ylabel="density")
+    ax.legend(fontsize=8)
+    ax = axes[1]
+    r1 = parts[:, 0] / parts.sum(1)
+    ax.plot(x, r1, c="tab:blue", lw=2, label="responsibility of component 1")
+    ax.plot(x, 1 - r1, c="tab:orange", lw=2, label="responsibility of component 2")
+    ax.plot(X[:, 0], torch.full((7,), -0.03), "k|", ms=18, mew=2)
+    ax.set(title="Responsibility: each component's share of p(x)", xlabel="x", ylim=(-0.08, 1.05))
+    ax.legend(fontsize=8, loc="center right")
+    _show_or_save(fig, out)
+
+
 def plot_gmm_vs_kmeans(out: Path | None = None) -> None:
     """k-means and a Gaussian mixture on the same elongated clusters."""
     import matplotlib.pyplot as plt
@@ -434,4 +469,5 @@ if __name__ == "__main__":
     plot_pca_digits(out=ASSETS / "pca-digits.png" if save else None)
     plot_kmeans_steps(out=ASSETS / "kmeans-steps.png" if save else None)
     plot_kmeans_failures(out=ASSETS / "kmeans-failures.png" if save else None)
+    plot_gmm_1d(out=ASSETS / "gmm-1d.png" if save else None)
     plot_gmm_vs_kmeans(out=ASSETS / "gmm-vs-kmeans.png" if save else None)
