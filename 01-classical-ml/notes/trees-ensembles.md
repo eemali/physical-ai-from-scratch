@@ -3,145 +3,212 @@
 **Phase:** 1 · **Code:** [`trees_ensembles.py`](../code/trees_ensembles.py) · **Related:** [evaluation](evaluation.md), [logistic regression](logistic-regression.md), [probability](../../00-math/notes/probability.md)
 
 > [!NOTE]
-> A decision tree predicts by asking a sequence of yes/no questions about single features. On its own it overfits easily, but ensembles of trees are among the strongest models for tabular data. This note covers how a tree chooses its splits, how to control its size, random forests, gradient boosting, and how bagging and boosting differ.
+> A decision tree predicts by asking a short sequence of yes/no questions about the input. One tree on its own is easy to understand but overfits easily. Combining many trees, either by averaging them (random forests) or by adding them one after another (gradient boosting), gives some of the strongest models for tabular data. This note builds up the idea step by step, with small worked examples.
 
 ## Introduction
 
-- **Tree:** each internal node tests one feature against a threshold, and each leaf holds a prediction: a class distribution for classification, or a number for regression.
-- **Training:** the tree is grown greedily from the top, choosing at each node the split that makes the two children as pure as possible.
-- **Ensembles:** a random forest averages many deep trees to reduce their variance; gradient boosting adds many shallow trees one after another, each correcting the errors of the ones before.
+- **Tree:** a flowchart of questions such as "is the object narrower than 4 cm?". Each answer leads to another question or to a final prediction, called a leaf.
+- **Training:** the tree is built from the top down. At each step it picks the question that best separates the classes, then repeats the same process on each side.
+- **Ensembles:** a random forest trains many different trees and averages their answers; gradient boosting trains small trees one after another, each fixing the mistakes of the ones before.
 - **Where they are used:** on tabular data, such as sensor logs, fleet statistics or test-bench measurements, gradient-boosted trees usually match or beat neural networks, train in minutes on a CPU, and need little feature preparation.
 
 ## Core
 
 ### 1. Decision trees
 
-A tree splits the feature space into rectangular regions, one per leaf. To predict, a sample moves from the root down to a leaf, going left when its feature value is at or below the node's threshold and right otherwise. The leaf's prediction is the majority class, or the class proportions, of the training samples that reached it; for regression, it is their mean target.
+**How a tree predicts.** Suppose a robot must predict whether a grasp will succeed, from the object's width, the surface friction and the object's mass. A small tree for this task could look like this:
 
-At each node, the tree tries every feature and every threshold between consecutive distinct values, and keeps the split with the largest drop in impurity. For classification with class proportions $p_k$ in a node, the two common impurities are:
+```mermaid
+flowchart TD
+    A{"Object width at most 4 cm?"} -->|yes| B{"Friction at least 0.5?"}
+    A -->|no| C{"Mass at most 0.5 kg?"}
+    B -->|yes| D["Success, 90 percent of training grasps"]
+    B -->|no| E["Failure, 70 percent of training grasps"]
+    C -->|yes| F["Success, 60 percent of training grasps"]
+    C -->|no| G["Failure, 85 percent of training grasps"]
+```
+
+To predict, a sample starts at the top question and follows the answers down to a leaf. An object 3 cm wide on a surface with friction 0.7 answers "yes" to the first question and "yes" to the second, so it reaches the leaf "Success". The leaf's percentage is the share of training samples in that leaf with that outcome, so the tree also gives a probability. For a regression task, a leaf predicts the mean target of its training samples instead.
+
+Each question tests one feature against a threshold, so the tree cuts the feature space into rectangles, one per leaf. The figure in section 2 shows these rectangles on two-dimensional data.
+
+**Impurity: how mixed a node is.** A good question sends the samples of each class to different sides, so that each side is as pure as possible. Impurity measures how mixed a node is. The most common measure is the Gini impurity, which for class proportions $p_k$ is:
 
 $$
-\text{Gini} = 1 - \sum_k p_k^2, \qquad \text{entropy} = -\sum_k p_k \log_2 p_k
+\text{Gini} = 1 - \sum_k p_k^2
 $$
 
-A split of a node with $n$ samples into children with $n_L$ and $n_R$ samples is scored by the impurity drop, also called the information gain when entropy is used:
+For a node with 10 samples of two classes:
+
+| Samples of class A and B | Proportions | Gini impurity | Meaning |
+| --- | --- | --- | --- |
+| 10 and 0 | 1.0 and 0.0 | $1 - 1^2 - 0^2 = 0$ | Pure: one class only |
+| 8 and 2 | 0.8 and 0.2 | $1 - 0.64 - 0.04 = 0.32$ | Mostly one class |
+| 5 and 5 | 0.5 and 0.5 | $1 - 0.25 - 0.25 = 0.5$ | Most mixed |
+
+The Gini impurity is the probability of labelling a sample wrongly if labels were drawn at random from the node's own class proportions. The other common measure is entropy, $-\sum_k p_k \log_2 p_k$, which is also zero for a pure node and largest for an even mix.
+
+![Gini impurity and entropy of a two-class node against the share of class 1](../assets/trees-impurity.png)
+
+**Choosing the best question.** At each node, the tree tries every feature and, for each feature, every threshold between two consecutive values. It scores each candidate split by how much it lowers the impurity, weighting each child by its share of the samples:
 
 $$
 \Delta = I(\text{parent}) - \frac{n_L}{n} I(\text{left}) - \frac{n_R}{n} I(\text{right})
 $$
 
-For regression, the impurity is the variance of the targets in the node, so the best split is the one that most reduces the squared error of predicting each child's mean.
+where $I$ is the impurity, $n$ is the number of samples in the node, and $n_L$ and $n_R$ are the numbers that go left and right. The split with the largest drop $\Delta$ is kept. When entropy is used, $\Delta$ is called the information gain.
+
+**Example:** a node holds 10 samples, 6 of class A and 4 of class B, so its Gini impurity is $1 - 0.6^2 - 0.4^2 = 0.48$. Two candidate splits:
+
+| Split | Left child | Right child | Weighted impurity of the children | Drop $\Delta$ |
+| --- | --- | --- | --- | --- |
+| First | 4 A, 1 B: Gini 0.32 | 2 A, 3 B: Gini 0.48 | $0.5 \cdot 0.32 + 0.5 \cdot 0.48 = 0.40$ | $0.48 - 0.40 = 0.08$ |
+| Second | 6 A, 1 B: Gini 0.245 | 0 A, 3 B: Gini 0 | $0.7 \cdot 0.245 + 0.3 \cdot 0 = 0.171$ | $0.48 - 0.171 = 0.309$ |
+
+The second split leaves one child completely pure and the other almost pure, so its drop is much larger, and the tree chooses it.
+
+**Growing the tree.** The tree repeats the same step in each child, choosing the best split for the samples that reached it. Growth stops when a node is pure or when a limit is reached, such as a maximum depth. This greedy procedure picks the best split at each moment without looking ahead. Finding the best tree overall is computationally too hard, and the greedy choice works well in practice.
+
+**Regression trees.** For a numeric target, the impurity is the variance of the targets in the node, and each leaf predicts the mean. For example, a node with targets 2, 3, 10 and 11 has mean 6.5 and variance 16.25. Splitting between 3 and 10 gives children with means 2.5 and 10.5, each with variance 0.25, so the drop is $16.25 - 0.25 = 16$, the largest possible here.
 
 - **Gini impurity and entropy almost always choose the same split.**
 
-    Both are zero for a pure node and largest when the classes are equally mixed, and their curves have nearly the same shape. Gini needs no logarithm, so it is slightly faster and is the default in most libraries. Entropy has an information-theory reading: the information gain is the reduction in the number of bits needed to encode the class.
+    The figure shows that, after scaling, their curves have nearly the same shape. Gini needs no logarithm, so it is slightly faster and is the default in most libraries.
 
-- **The tree is grown greedily, one split at a time.**
+- **Trees need no feature scaling.**
 
-    Finding the smallest tree that fits the data exactly is computationally hard, so each split is chosen to be the best one at that moment, without looking ahead. Sorting each feature once lets all thresholds be scored together, so a split costs about $d n \log n$ for $n$ samples and $d$ features.
-
-- **Trees need no feature scaling and handle mixed feature types.**
-
-    A split depends only on the order of a feature's values, so standardizing or any other increasing transformation leaves the tree unchanged. Categorical features can be split by groups of categories, and some implementations route missing values to the better side.
-
-**Example:** a node holds 10 samples, 6 of class A and 4 of class B, so its Gini impurity is $1 - 0.6^2 - 0.4^2 = 0.48$. A split into children with (4 A, 1 B) and (2 A, 3 B) has impurities 0.32 and 0.48, a weighted average of 0.40 and a drop of 0.08. A split into (6 A, 1 B) and (0 A, 3 B) has impurities 0.245 and 0, a weighted average of $0.7 \cdot 0.245 = 0.171$ and a drop of 0.309, so the tree chooses the second split.
+    A split depends only on the order of a feature's values, not on their scale, so standardizing a feature, or measuring it in millimetres instead of metres, does not change the tree. Trees also handle mixed numeric and categorical features.
 
 ### 2. Overfitting and controlling tree size
 
-A tree grown until every leaf is pure fits the training data perfectly, including its noise. Its regions then follow single training samples, and a small change in the data, such as one sample more or less, can change the first split and with it the whole tree.
+If a tree keeps splitting until every leaf is pure, it fits every training sample, including the noisy ones. Its rectangles then become very small and follow individual samples, which hurts its accuracy on new data. A small change in the training set, such as one sample more or less, can also change the first split and with it the whole tree.
+
+The figure shows trees of increasing depth on two noisy interleaved moons, with 300 training and 1,000 test samples. The depth-1 tree makes one cut and underfits. Depths 2 and 3 capture the main shape. The fully grown tree, of depth 13, classifies every training sample correctly but does worse on the test set than the depth-3 tree.
+
+![Regions of a tree on two moons for depth 1, 2, 3 and fully grown, with training and test accuracy](../assets/trees-depth.png)
 
 - **A deep tree has low bias and high variance.**
 
-    It can represent almost any boundary, so its bias is small, but its prediction depends strongly on the particular training set. A shallow tree is the opposite: stable, but too coarse to follow a curved boundary.
+    Bias is the error from a model that is too simple to follow the true pattern, like the depth-1 tree. Variance is the error from a model that changes too much with the particular training set, like the fully grown tree. A deep tree can follow almost any boundary, so its bias is small, but its predictions depend strongly on which samples it saw.
 
-- **The size is controlled by limits or by pruning.**
+- **Limit the tree's size to control overfitting.**
 
-    Common limits are a maximum depth, a minimum number of samples in each leaf, and a minimum impurity drop for a split. Cost-complexity pruning instead grows a full tree and then removes the branches whose impurity drop is not worth their size, choosing the trade-off by cross-validation (see section 7 of the [evaluation](evaluation.md) note).
+    The usual limits are a maximum depth, a minimum number of samples in each leaf, and a minimum impurity drop for a split. Pruning is the alternative: grow a full tree, then remove the branches that do not improve the validation score enough. The limits are chosen by cross-validation (see section 7 of the [evaluation](evaluation.md) note).
 
-- **Trees cannot extrapolate, and their boundaries are axis-aligned steps.**
+- **Trees cannot extrapolate, and their boundaries are steps.**
 
-    A regression tree predicts a leaf mean, so outside the range of the training targets it predicts a constant. A diagonal boundary needs many small steps to approximate, which is one reason why a single tree is rarely the best model.
-
-**Example:** on two noisy interleaved moons with 300 training and 1,000 test samples, a tree of depth 1 reaches 77.4% test accuracy, a tree of depth 3 reaches 86.8%, and the fully grown tree, of depth 13, fits all training samples but reaches only 84.5% on the test set.
+    A regression tree predicts the mean of a leaf, so beyond the range of its training data it predicts a constant. Every boundary is made of cuts parallel to the axes, so a diagonal boundary needs many small steps to approximate.
 
 ### 3. Bagging and random forests
 
-Bagging (bootstrap aggregating) trains many trees on bootstrap samples, each drawn with replacement from the training set and of the same size, and averages their predictions. A random forest adds one more source of randomness: at each split, only a random subset of the features, typically $\sqrt{d}$ for classification, is considered.
+**The idea.** One deep tree has high variance: trained on a slightly different sample, it gives different answers. Averaging many such trees cancels much of this variation, in the same way that the average of many noisy measurements is more reliable than a single one. The trees must differ for the average to help, and bagging makes them differ by training each on a different random sample of the data.
 
-If each of $B$ trees has prediction variance $\sigma^2$ and any two trees have correlation $\rho$, the variance of their average is:
+```mermaid
+flowchart LR
+    D["Training data"] --> S1["Bootstrap sample 1"] --> T1["Tree 1"]
+    D --> S2["Bootstrap sample 2"] --> T2["Tree 2"]
+    D --> S3["Bootstrap sample B"] --> T3["Tree B"]
+    T1 --> V["Average or vote"]
+    T2 --> V
+    T3 --> V
+    V --> P["Prediction"]
+```
+
+**Bootstrap samples.** A bootstrap sample has the same size as the training set but is drawn with replacement, so some samples appear several times and others not at all. With 6 training samples numbered 1 to 6, one bootstrap sample might be 2, 5, 5, 1, 6, 2: samples 2 and 5 appear twice, and samples 3 and 4 are left out. Bagging (bootstrap aggregating) trains one fully grown tree on each bootstrap sample and averages their predicted probabilities, or takes a majority vote.
+
+**Random forests.** A random forest adds one more source of randomness: at each split, a tree may choose only among a random subset of the features, typically $\sqrt{d}$ of the $d$ features for classification. Without this, every tree would use the same strongest feature for its first split, and the trees would be too similar to gain much from averaging.
+
+**Why averaging works.** If each tree's prediction has variance $\sigma^2$ and any two trees have correlation $\rho$, the variance of the average of $B$ trees is:
 
 $$
-\text{Var}\Big[ \frac{1}{B} \sum_{b=1}^{B} \hat{f} _b(\mathbf{x}) \Big] = \rho \sigma^2 + \frac{1 - \rho}{B} \sigma^2
+\text{Var}\Big[ \frac{1}{B} \sum_{b=1}^{B} \hat{f}_b(\mathbf{x}) \Big] = \rho \sigma^2 + \frac{1 - \rho}{B} \sigma^2
 $$
+
+The second term shrinks as trees are added, but the first does not. If the trees were independent ($\rho = 0$), averaging 100 of them would cut the variance 100 times. If they were identical ($\rho = 1$), averaging would not help at all. The random bootstrap samples and random feature subsets keep $\rho$ low.
 
 <details markdown="1">
 <summary>Derivation of the variance of an average</summary>
 
-1. The variance of a sum is the sum of all variances and covariances: $\text{Var}\big[\sum_b \hat{f} _b\big] = \sum_b \text{Var}[\hat{f} _b] + \sum _{b \neq c} \text{Cov}[\hat{f} _b, \hat{f} _c]$.
+1. The variance of a sum is the sum of all the variances and covariances: $\text{Var}\big[\sum_b \hat{f} _b\big] = \sum_b \text{Var}[\hat{f} _b] + \sum _{b \neq c} \text{Cov}[\hat{f} _b, \hat{f} _c]$.
 2. With $B$ variances equal to $\sigma^2$ and $B(B - 1)$ covariances equal to $\rho \sigma^2$, the sum has variance $B \sigma^2 + B(B - 1) \rho \sigma^2$.
 3. Dividing by $B^2$ for the average gives $\frac{\sigma^2}{B} + \frac{B - 1}{B} \rho \sigma^2 = \rho \sigma^2 + \frac{1 - \rho}{B} \sigma^2$.
 
 </details>
 
-- **Averaging reduces the variance, but only down to the correlation term.**
+![Test accuracy of a random forest against the number of trees, compared with one fully grown tree](../assets/forest-curve.png)
 
-    The second term shrinks as trees are added, but the first term, $\rho \sigma^2$, does not. Adding more trees therefore never hurts, but beyond a point it no longer helps; lowering the correlation between trees is what reduces the variance further.
+- **Adding trees to a random forest never causes overfitting.**
 
-- **Random feature subsets make the trees less correlated.**
+    Each new tree only makes the average more stable. As the figure shows, the accuracy rises quickly over the first few trees and then levels off, so more trees cost time but do not hurt.
 
-    Without them, every tree would choose the same strong feature for its first split, and the trees would be very similar. Restricting each split to a random subset forces different trees to use different features, which lowers $\rho$. The bias stays close to that of a single deep tree, since each tree is still grown fully.
+- **The out-of-bag error is a free estimate of the test error.**
 
-- **The out-of-bag error is a free validation estimate.**
-
-    Each bootstrap sample leaves out about 37% of the training samples, since the chance that a sample is never drawn in $n$ draws is $(1 - 1/n)^n \approx e^{-1}$. Predicting each sample with only the trees that did not see it gives an estimate of the test error without a separate validation set.
-
-- **Impurity-based feature importance is biased; permutation importance is safer.**
-
-    The default importance adds up each feature's impurity drops over all splits. It favours features with many distinct values, such as continuous features or identifiers, because they offer more possible splits, and it is measured on the training data. Permutation importance instead measures how much the validation score drops when one feature's values are shuffled. Correlated features share their importance under both methods.
+    Each bootstrap sample leaves out about 37% of the training samples, since the chance that a sample is never drawn in $n$ draws is $(1 - 1/n)^n \approx e^{-1} = 0.37$. In the example above, samples 3 and 4 are out of bag for that tree. Predicting each training sample with only the trees that did not see it gives an estimate of the test error without a separate validation set.
 
 **Example:** on the moons, a random forest of 100 trees reaches 88.6% test accuracy, against 84.5% for one fully grown tree, and its out-of-bag accuracy of 86.7% is close to the test value.
 
+**Feature importance.** Tree ensembles can report how much each feature contributes, which is one reason they are popular. The default, impurity-based importance adds up each feature's impurity drops over all splits. It favours features with many distinct values, such as continuous measurements or identifiers, because they offer more possible splits, and it is measured on the training data. Permutation importance is more reliable: it shuffles one feature's values in the validation data and measures how much the score drops. With both methods, two correlated features share their importance, so each can look less important than it is.
+
 ### 4. Boosting
 
-Boosting builds an additive model one small tree at a time, with each new tree trained to correct the mistakes of the current model. AdaBoost, the first widely used version, increases the weights of misclassified samples so that the next tree focuses on them. Gradient boosting generalizes the idea to any differentiable loss.
+**The idea.** A golfer rarely sinks the ball with one shot. The first shot gets close, and each following shot corrects the remaining distance. Boosting builds a model the same way: it starts with a simple guess, then adds small trees one after another, each trained to correct the errors that the model still makes.
 
-Gradient boosting starts from a constant $F_0$, such as the mean target or the log-odds of the positive class, and adds trees with a small learning rate $\eta$:
+```mermaid
+flowchart LR
+    F0["Start: predict the mean"] --> R1["Compute the errors"] --> T1["Fit a small tree to the errors"] --> F1["Add a small step of it"]
+    F1 --> R2["Compute the new errors"] --> T2["Fit another small tree"] --> F2["Add a small step of it"]
+    F2 --> M["Repeat for M trees"]
+```
+
+**Worked example with the squared error.** Take three samples with targets 1, 3 and 8, trees with a single split, and a learning rate $\eta = 0.5$, which is the fraction of each tree's correction that is added:
+
+| Step | Prediction for the samples | Errors $y - F$ (residuals) | Sum of squared errors |
+| --- | --- | --- | --- |
+| Start: predict the mean, 4 | 4, 4, 4 | −3, −1, 4 | 26 |
+| Tree 1 separates sample 3 and predicts the mean residual on each side: −2 and 4 | $4 + 0.5 \cdot (-2) = 3$, 3, $4 + 0.5 \cdot 4 = 6$ | −2, 0, 2 | 8 |
+| Tree 2 separates sample 1 and predicts −2 and 1 | $3 - 1 = 2$, $3 + 0.5 = 3.5$, $6 + 0.5 = 6.5$ | −1, −0.5, 1.5 | 3.5 |
+
+Each tree is fitted to the current errors, and the errors shrink with every tree. The figure shows the same process on a noisy curve: with single-split trees and $\eta = 0.3$, the fit starts as one step and becomes smoother as trees are added.
+
+![Boosting with single-split trees fitting a noisy sine curve after 1, 3, 10 and 100 trees](../assets/boosting-steps.png)
+
+**The general form.** After $m$ trees, the model is the starting value plus the sum of all the small corrections:
 
 $$
 F_m(\mathbf{x}) = F_{m-1}(\mathbf{x}) + \eta h_m(\mathbf{x}), \qquad h_m \approx -\frac{\partial L(y, F)}{\partial F} \Big|_{F = F_{m-1}}
 $$
 
-Each tree $h_m$ is fitted to the negative gradient of the loss at the current predictions, which is a step of gradient descent in the space of functions instead of the space of weights.
+Each tree $h_m$ is fitted to the negative gradient of the loss $L$ at the current predictions. For the squared error, the negative gradient is exactly the residual $y - F$, as in the example. For classification with the logistic loss, the model predicts a logit $F$ with probability $p = \sigma(F)$, and the negative gradient is $y - p$, the residual in probability. This is why the method is called gradient boosting: each tree is one step of gradient descent, taken on the predictions instead of on weights.
 
 <details markdown="1">
-<summary>Why the trees fit residuals</summary>
+<summary>Why the trees fit the negative gradient, and how XGBoost sets the leaf values</summary>
 
-1. For the squared error $L = \frac{1}{2}(y - F)^2$, the negative gradient is $y - F$, the ordinary residual, so each tree is fitted to what the current model still gets wrong.
-2. For the logistic loss with $p = \sigma(F)$, the negative gradient with respect to the logit $F$ is $y - p$, the residual in probability (see the [logistic regression](logistic-regression.md) note).
-3. A tree fitted to these values moves every prediction a small step in the direction that lowers the loss fastest, which is gradient descent with one step per tree.
-4. In practice, the tree's splits are chosen by fitting the negative gradient, and its leaf values are then set by a Newton step: for the logistic loss, the leaf value is $\sum_i (y_i - p_i) / \sum_i p_i (1 - p_i)$ over the samples in the leaf. This is the second-order step that XGBoost uses for every loss.
+1. For the squared error $L = \frac{1}{2}(y - F)^2$, the derivative with respect to the prediction is $-(y - F)$, so the negative gradient is the residual $y - F$.
+2. For the logistic loss with $p = \sigma(F)$, the derivative with respect to the logit is $p - y$, so the negative gradient is $y - p$ (see the [logistic regression](logistic-regression.md) note).
+3. Moving every prediction a small step along the negative gradient lowers the loss fastest, which is gradient descent. A tree is used to make this step, because a tree can also predict the step for new samples that were not in the training set.
+4. XGBoost, LightGBM and the code of this note choose a tree's splits by fitting the negative gradient, then set each leaf's value with a Newton step, which also uses the second derivative. For the logistic loss, the leaf value is $\sum_i (y_i - p_i) / \sum_i p_i (1 - p_i)$ over the samples in the leaf.
 
 </details>
 
-- **Boosting reduces bias by adding shallow trees one after another.**
+- **Boosting uses shallow trees and reduces bias.**
 
-    Each tree has only a few levels, typically depth 3 to 8, so on its own it underfits. Each new tree corrects part of the remaining error, so the ensemble becomes more flexible with every tree, and the bias falls.
+    Each tree has only a few levels, typically depth 3 to 8, so on its own it underfits. Adding many of them makes the model gradually more flexible, so boosting mainly reduces bias, while a random forest mainly reduces variance.
 
 - **The learning rate and the number of trees trade off, and too many trees overfit.**
 
-    A smaller learning rate takes smaller steps, so it needs more trees but usually reaches a lower test error. Unlike a random forest, boosting keeps fitting the training data as trees are added and eventually overfits, so the number of trees is chosen by early stopping on a validation set.
+    A small learning rate adds only a little of each tree, so it needs more trees but usually reaches a lower test error. Unlike a random forest, boosting keeps fitting the training data as trees are added and eventually starts fitting noise. The number of trees is therefore chosen by early stopping: training stops when the validation loss stops improving.
 
-- **XGBoost and LightGBM add regularization and speed.**
+- **XGBoost and LightGBM are fast, regularized versions of gradient boosting.**
 
-    XGBoost uses the second derivative of the loss to set leaf values and score splits, and adds penalties on the number of leaves and on the size of the leaf values. LightGBM and XGBoost bin each feature into histograms, which makes split finding much faster, and LightGBM grows trees leaf by leaf, splitting whichever leaf reduces the loss most. Both handle missing values and subsample rows and features, as a random forest does.
+    They use Newton steps for the leaf values, add penalties on the number of leaves and the size of their values, bin each feature into a histogram so that finding splits is fast, and handle missing values. LightGBM also grows each tree leaf by leaf, splitting whichever leaf lowers the loss most.
 
-**Example:** on the moons, gradient boosting with depth-3 trees and a learning rate of 0.1 reaches its lowest test loss, 0.250, after 76 trees, and 89.5% test accuracy after 100 trees. With a learning rate of 0.5, the lowest test loss, 0.259, comes after only 7 trees, and the test loss then rises steadily as the model fits the training noise.
-
-![Decision boundaries on two moons of a depth-3 tree, a fully grown tree, a random forest and gradient boosting](../assets/trees-boundaries.png)
+**Example:** on the moons, gradient boosting with depth-3 trees and a learning rate of 0.1 reaches its lowest test loss, 0.250, after 76 trees, and 89.5% test accuracy after 100 trees. With a learning rate of 0.5, the lowest test loss, 0.259, comes after only 7 trees, and the test loss then rises steadily as the model fits the training noise, while the training loss keeps falling.
 
 ![Training and test logistic loss of gradient boosting against the number of trees, for learning rates 0.5 and 0.1](../assets/boosting-curve.png)
 
 ### 5. Bagging compared with boosting
+
+![Decision boundaries on two moons of a fully grown tree, a random forest and gradient boosting](../assets/trees-boundaries.png)
 
 | | Bagging and random forests | Boosting |
 | --- | --- | --- |
@@ -150,7 +217,7 @@ Each tree $h_m$ is fitted to the negative gradient of the loss at the current pr
 | Training | Trees are independent, so they train in parallel | Each tree depends on the previous ones, so training is sequential |
 | More trees | Never overfits, only stops improving | Eventually overfits, so it needs early stopping |
 | Noisy labels | Robust | More sensitive, since it keeps fitting hard samples |
-| Tuning | Works well with defaults | Needs the learning rate, number of trees and depth tuned |
+| Tuning | Works well with default settings | Needs the learning rate, number of trees and depth tuned |
 
 - **Use a random forest as a robust baseline, and gradient boosting for the best accuracy.**
 
@@ -160,7 +227,7 @@ Each tree $h_m$ is fitted to the negative gradient of the loss at the current pr
 
 ## Code
 
-[`trees_ensembles.py`](../code/trees_ensembles.py) implements a decision tree from scratch, with Gini impurity for classification and variance for regression, a random forest built on it, and gradient boosting for binary classification with Newton leaf values, all in PyTorch. It contains its own tests.
+[`trees_ensembles.py`](../code/trees_ensembles.py) implements a decision tree from scratch, with Gini impurity for classification and variance for regression, a random forest built on it, and gradient boosting for regression and for binary classification, all in PyTorch. It contains its own tests.
 
 ```bash
 uv run python 01-classical-ml/code/trees_ensembles.py   # add --save to rewrite the figures
@@ -176,7 +243,7 @@ right = onehot.sum(0) - left
 child = (n_left * gini(left) + (n - n_left) * gini(right)) / n
 ```
 
-The tests check the Gini impurity and entropy of a known node, check that the first split matches scikit-learn's for classification and regression, check that a depth-3 tree agrees with scikit-learn on at least 99% of the test samples, check that the forest beats a single deep tree, check that the boosting training loss decreases, and check the formula for the variance of an average by simulation.
+The tests check the Gini impurity and entropy of a known node, check that the first split matches scikit-learn's for classification and regression, check that a depth-3 tree agrees with scikit-learn on at least 99% of the test samples, check that the forest beats a single deep tree, check that the boosting training loss decreases, check the worked boosting example of section 4, and check the formula for the variance of an average by simulation.
 
 ## Interview questions
 
@@ -201,7 +268,7 @@ The tests check the Gini impurity and entropy of a known node, check that the fi
 
 - A deep tree's regions follow individual samples, and a small change in the data can change the first split and the whole tree.
 - Limits such as a maximum depth, a minimum number of samples per leaf, or a minimum impurity drop stop growth early.
-- Cost-complexity pruning grows a full tree and removes branches that do not reduce the impurity enough for their size, with the trade-off chosen by cross-validation.
+- Pruning grows a full tree and removes branches that do not improve the validation score enough, with the trade-off chosen by cross-validation.
 - In practice, the best fix is an ensemble: a random forest averages deep trees, and boosting combines shallow ones.
 
 </details>
@@ -236,7 +303,7 @@ The tests check the Gini impurity and entropy of a known node, check that the fi
 
 - The model is $F_m = F_{m-1} + \eta h_m$, starting from a constant such as the mean or the log-odds.
 - For $L = \frac{1}{2}(y - F)^2$ the negative gradient is $y - F$, the residual; for the logistic loss it is $y - p$, the residual in probability.
-- Fitting a tree to the negative gradient is one step of gradient descent in function space. XGBoost also uses the second derivative to set each leaf's value by a Newton step.
+- Fitting a tree to the negative gradient is one step of gradient descent on the predictions. XGBoost also uses the second derivative to set each leaf's value by a Newton step.
 
 </details>
 
@@ -266,9 +333,9 @@ The tests check the Gini impurity and entropy of a known node, check that the fi
 
 ## References
 
-- *An Introduction to Statistical Learning* (James, Witten, Hastie, Tibshirani), chapter 8 on tree-based methods.
+- *An Introduction to Statistical Learning* (James, Witten, Hastie, Tibshirani), chapter 8 on tree-based methods, a gentle first read.
 - *The Elements of Statistical Learning* (Hastie, Tibshirani, Friedman), chapters 10, 15 and 16 on boosting, random forests and ensembles.
 - [Breiman, *Random Forests*](https://doi.org/10.1023/A:1010933404324) (2001): the random forest and the out-of-bag error.
-- [Friedman, *Greedy Function Approximation: A Gradient Boosting Machine*](https://doi.org/10.1214/aos/1013203451) (2001): gradient boosting as gradient descent in function space.
+- [Friedman, *Greedy Function Approximation: A Gradient Boosting Machine*](https://doi.org/10.1214/aos/1013203451) (2001): gradient boosting as gradient descent on the predictions.
 - [Chen and Guestrin, *XGBoost: A Scalable Tree Boosting System*](https://arxiv.org/abs/1603.02754) (2016): second-order boosting with regularization.
 - [scikit-learn user guide on decision trees](https://scikit-learn.org/stable/modules/tree.html) and [on ensembles](https://scikit-learn.org/stable/modules/ensemble.html).
