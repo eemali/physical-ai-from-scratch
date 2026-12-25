@@ -118,7 +118,11 @@ Point 2 starts with the second center, but once that center moves to 7.6, points
 
 - **Choose k with the elbow method or the silhouette score.**
 
-    The objective always falls as $k$ grows, and reaches zero when every sample is its own cluster, so $k$ cannot be chosen by minimizing $J$. The elbow method plots $J$ against $k$ and picks the point where the decrease suddenly slows. The silhouette score compares, for each sample, the mean distance $a$ to its own cluster with the mean distance $b$ to the nearest other cluster, as $(b - a) / \max(a, b)$. Its average is close to 1 for compact, well-separated clusters, so the $k$ with the highest average is chosen.
+    The objective always falls as $k$ grows, and reaches zero when every sample is its own cluster, so $k$ cannot be chosen by minimizing $J$. The elbow method plots $J$ against $k$ and picks the point where the decrease suddenly slows.
+
+    The silhouette score measures how well each sample fits its own cluster compared with the nearest other cluster. For each sample, $a$ is its mean distance to the other samples in its own cluster, and $b$ is the smallest of its mean distances to the samples of each other cluster. Its silhouette is $s = (b - a) / \max(a, b)$, which lies between −1 and 1: close to 1 when the sample is much closer to its own cluster, close to 0 on a border between clusters, and negative when it is closer to another cluster. By convention, a sample that is alone in its cluster gets $s = 0$; otherwise it would score 1, and making every sample its own cluster would look perfect. The average over all samples rates the clustering, and the $k$ with the highest average is chosen.
+
+    **Example:** for the six points with $k = 2$, the point 1 has $a = (1 + 2) / 2 = 1.5$ and $b = (9 + 10 + 11) / 3 = 10$, so $s = 8.5 / 10 = 0.85$, and the average over all six points is 0.85. With $k = 3$, splitting the right group into $\lbrace 10, 11 \rbrace$ and $\lbrace 12 \rbrace$ leaves 11 on a border and 12 alone, both with $s = 0$, and the average falls to 0.50, so the silhouette chooses $k = 2$.
 
 - **k-means assumes round clusters of similar size.**
 
