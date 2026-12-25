@@ -124,7 +124,7 @@ flowchart LR
 
 **Bootstrap samples.** A bootstrap sample has the same size as the training set but is drawn with replacement, so some samples appear several times and others not at all. With 6 training samples numbered 1 to 6, one bootstrap sample might be 2, 5, 5, 1, 6, 2: samples 2 and 5 appear twice, and samples 3 and 4 are left out. Bagging (bootstrap aggregating) trains one fully grown tree on each bootstrap sample and averages their predicted probabilities, or takes a majority vote.
 
-**Random forests.** A random forest adds one more source of randomness: at each split, a tree may choose only among a random subset of the features, typically $\sqrt{d}$ of the $d$ features for classification. Without this, every tree would use the same strongest feature for its first split, and the trees would be too similar to gain much from averaging.
+**Random forests.** A random forest adds one more source of randomness: at each split, a tree may choose only among a random subset of the features, typically $\sqrt{d}$ of the $d$ features for classification. Without this, every tree would use the same strongest feature for its first split, and the trees would be too similar to gain much from averaging. A random forest is therefore bagging of trees plus random feature subsets, not the same as bagging. Bagging works with any kind of model, and a random forest that may use all $d$ features at every split is exactly bagged trees.
 
 **Why averaging works.** If each tree's prediction has variance $\sigma^2$ and any two trees have correlation $\rho$, the variance of the average of $B$ trees is:
 
