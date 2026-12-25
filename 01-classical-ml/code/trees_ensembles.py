@@ -8,7 +8,8 @@ negative gradient of the loss. The tests compare the trees with scikit-learn.
 
 Run the demo:    uv run python 01-classical-ml/code/trees_ensembles.py
 Save figures:    add --save (writes trees-impurity.png, trees-depth.png, trees-boundaries.png,
-                 forest-curve.png, boosting-steps.png and boosting-curve.png to
+                 forest-curve.png, boosting-worked-example.png, boosting-steps.png and
+                 boosting-curve.png to
                  01-classical-ml/assets/)
 Run the tests:   uv run pytest 01-classical-ml
 """
@@ -408,6 +409,55 @@ def plot_forest_curve(out: Path | None = None) -> None:
     _show_or_save(fig, out)
 
 
+def plot_boosting_example(out: Path | None = None) -> None:
+    """The worked boosting example: targets 1, 3, 8, two single-split trees, learning rate 0.5."""
+    import matplotlib.pyplot as plt
+
+    y = [1.0, 3.0, 8.0]
+    # Leaf value each tree gives to samples 1, 2, 3: tree 1 separates sample 3, tree 2 sample 1.
+    trees = [[-2.0, -2.0, 4.0], [-2.0, 1.0, 1.0]]
+    preds = [[sum(y) / 3] * 3]
+    for h in trees:
+        preds.append([f + 0.5 * v for f, v in zip(preds[-1], h, strict=True)])
+    titles = ["Start: predict the mean", "After tree 1 (half step)", "After tree 2 (half step)"]
+    fig, axes = plt.subplots(1, 3, figsize=(12, 4), sharey=True)
+    for ax, title, F in zip(axes, titles, preds, strict=True):
+        sse = sum((a - b) ** 2 for a, b in zip(y, F, strict=True))
+        for i, (yi, fi) in enumerate(zip(y, F, strict=True)):
+            x = i + 1
+            ax.plot(
+                [x - 0.25, x + 0.25],
+                [fi, fi],
+                c="tab:blue",
+                lw=3,
+                label="prediction F" if i == 0 else None,
+            )
+            ax.scatter([x], [yi], c="k", zorder=3, s=40, label="target y" if i == 0 else None)
+            if yi != fi:
+                ax.annotate(
+                    "",
+                    xy=(x, yi),
+                    xytext=(x, fi),
+                    arrowprops={"arrowstyle": "->", "color": "tab:red", "lw": 1.5},
+                )
+                ax.text(x + 0.08, (yi + fi) / 2, f"{yi - fi:+g}", color="tab:red", va="center")
+            else:
+                ax.text(x + 0.3, yi, "0", color="tab:red", va="center")
+        ax.set(
+            title=f"{title}\nsum of squared errors {sse:g}",
+            xticks=[1, 2, 3],
+            xticklabels=["sample 1", "sample 2", "sample 3"],
+            xlim=(0.4, 3.6),
+            ylim=(0, 9),
+        )
+    axes[0].set_ylabel("value")
+    axes[0].legend(loc="upper left", fontsize=8)
+    axes[1].set_xlabel(
+        "red arrows: residuals y − F, which the next tree is trained to predict", color="tab:red"
+    )
+    _show_or_save(fig, out)
+
+
 def plot_boosting_steps(out: Path | None = None) -> None:
     """Boosting with depth-1 trees fitting a noisy sine curve after 1, 3, 10 and 100 trees."""
     import matplotlib.pyplot as plt
@@ -527,5 +577,6 @@ if __name__ == "__main__":
     plot_tree_depth(out=ASSETS / "trees-depth.png" if save else None)
     plot_boundaries(out=ASSETS / "trees-boundaries.png" if save else None)
     plot_forest_curve(out=ASSETS / "forest-curve.png" if save else None)
+    plot_boosting_example(out=ASSETS / "boosting-worked-example.png" if save else None)
     plot_boosting_steps(out=ASSETS / "boosting-steps.png" if save else None)
     plot_boosting_curve(out=ASSETS / "boosting-curve.png" if save else None)
