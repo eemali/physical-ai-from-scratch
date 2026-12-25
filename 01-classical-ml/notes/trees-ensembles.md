@@ -38,7 +38,7 @@ For regression, the impurity is the variance of the targets in the node, so the 
 
 - **The tree is grown greedily, one split at a time.**
 
-    Finding the smallest tree that fits the data exactly is computationally hard, so each split is chosen to be the best one at that moment, without looking ahead. Sorting each feature once lets all thresholds be scored together, so a split costs about $d \, n \log n$ for $n$ samples and $d$ features.
+    Finding the smallest tree that fits the data exactly is computationally hard, so each split is chosen to be the best one at that moment, without looking ahead. Sorting each feature once lets all thresholds be scored together, so a split costs about $d n \log n$ for $n$ samples and $d$ features.
 
 - **Trees need no feature scaling and handle mixed feature types.**
 
@@ -71,13 +71,13 @@ Bagging (bootstrap aggregating) trains many trees on bootstrap samples, each dra
 If each of $B$ trees has prediction variance $\sigma^2$ and any two trees have correlation $\rho$, the variance of their average is:
 
 $$
-\text{Var}\Big[ \frac{1}{B} \sum_{b=1}^{B} \hat{f}_b(\mathbf{x}) \Big] = \rho \sigma^2 + \frac{1 - \rho}{B} \sigma^2
+\text{Var}\Big[ \frac{1}{B} \sum_{b=1}^{B} \hat{f} _b(\mathbf{x}) \Big] = \rho \sigma^2 + \frac{1 - \rho}{B} \sigma^2
 $$
 
 <details markdown="1">
 <summary>Derivation of the variance of an average</summary>
 
-1. The variance of a sum is the sum of all variances and covariances: $\text{Var}\big[\sum_b \hat{f}_b\big] = \sum_b \text{Var}[\hat{f}_b] + \sum_{b \neq c} \text{Cov}[\hat{f}_b, \hat{f}_c]$.
+1. The variance of a sum is the sum of all variances and covariances: $\text{Var}\big[\sum_b \hat{f} _b\big] = \sum_b \text{Var}[\hat{f} _b] + \sum _{b \neq c} \text{Cov}[\hat{f} _b, \hat{f} _c]$.
 2. With $B$ variances equal to $\sigma^2$ and $B(B - 1)$ covariances equal to $\rho \sigma^2$, the sum has variance $B \sigma^2 + B(B - 1) \rho \sigma^2$.
 3. Dividing by $B^2$ for the average gives $\frac{\sigma^2}{B} + \frac{B - 1}{B} \rho \sigma^2 = \rho \sigma^2 + \frac{1 - \rho}{B} \sigma^2$.
 
@@ -108,7 +108,7 @@ Boosting builds an additive model one small tree at a time, with each new tree t
 Gradient boosting starts from a constant $F_0$, such as the mean target or the log-odds of the positive class, and adds trees with a small learning rate $\eta$:
 
 $$
-F_m(\mathbf{x}) = F_{m-1}(\mathbf{x}) + \eta \, h_m(\mathbf{x}), \qquad h_m \approx -\frac{\partial L(y, F)}{\partial F} \Big|_{F = F_{m-1}}
+F_m(\mathbf{x}) = F_{m-1}(\mathbf{x}) + \eta h_m(\mathbf{x}), \qquad h_m \approx -\frac{\partial L(y, F)}{\partial F} \Big|_{F = F_{m-1}}
 $$
 
 Each tree $h_m$ is fitted to the negative gradient of the loss at the current predictions, which is a step of gradient descent in the space of functions instead of the space of weights.
