@@ -139,7 +139,7 @@ where the weights $\pi_k$ sum to 1, $\boldsymbol{\mu} _k$ is the mean of compone
 **Soft assignments.** Instead of a single cluster label, each sample gets a responsibility for each component: the probability that the component generated it. By Bayes' rule:
 
 $$
-r_{ik} = \frac{\pi_k \mathcal{N}(\mathbf{x} _i \mid \boldsymbol{\mu} _k, \boldsymbol{\Sigma} _k)}{\sum _j \pi_j \mathcal{N}(\mathbf{x} _i \mid \boldsymbol{\mu} _j, \boldsymbol{\Sigma} _j)}
+r _{ik} = \frac{\pi_k \mathcal{N}(\mathbf{x} _i \mid \boldsymbol{\mu} _k, \boldsymbol{\Sigma} _k)}{\sum _j \pi_j \mathcal{N}(\mathbf{x} _i \mid \boldsymbol{\mu} _j, \boldsymbol{\Sigma} _j)}
 $$
 
 The responsibilities of a sample sum to 1. A sample deep inside one blob has a responsibility close to 1 for it, while a sample between two blobs is shared.
@@ -147,8 +147,8 @@ The responsibilities of a sample sum to 1. A sample deep inside one blob has a r
 **EM solves a chicken-and-egg problem.** If the component of every sample were known, each Gaussian could be fitted separately, with the mean and covariance of its own samples. If the Gaussians were known, the responsibilities would follow from the formula above. Expectation–maximization (EM) alternates between the two:
 
 1. Start from initial parameters, usually from a k-means result.
-2. E-step: compute the responsibilities $r_{ik}$ with the current parameters.
-3. M-step: refit each component as a weighted fit, in which every sample counts with its responsibility. With $N_k = \sum _i r_{ik}$, the effective number of samples in component $k$, the new weight is $\pi_k = N_k / n$, the new mean is $\boldsymbol{\mu} _k = \sum _i r_{ik} \mathbf{x} _i / N_k$, and the new covariance is $\boldsymbol{\Sigma} _k = \sum _i r_{ik} (\mathbf{x} _i - \boldsymbol{\mu} _k)(\mathbf{x} _i - \boldsymbol{\mu} _k)^\top / N_k$.
+2. E-step: compute the responsibilities $r _{ik}$ with the current parameters.
+3. M-step: refit each component as a weighted fit, in which every sample counts with its responsibility. With $N_k = \sum _i r _{ik}$, the effective number of samples in component $k$, the new weight is $\pi_k = N_k / n$, the new mean is $\boldsymbol{\mu} _k = \sum _i r _{ik} \mathbf{x} _i / N_k$, and the new covariance is $\boldsymbol{\Sigma} _k = \sum _i r _{ik} (\mathbf{x} _i - \boldsymbol{\mu} _k)(\mathbf{x} _i - \boldsymbol{\mu} _k)^\top / N_k$.
 4. Repeat steps 2 and 3 until the log-likelihood stops improving.
 
 **Example:** take the seven 1D points 1, 2, 3, 6, 10, 11 and 12, and two components that start with means 2 and 11, variances 4 and equal weights. In the E-step, the point 6 lies 4 from the first mean and 5 from the second. The variances are equal, so the Gaussian densities are proportional to $e^{-(x - \mu)^2 / 8}$, and its responsibilities are:
@@ -307,8 +307,8 @@ The tests check the PCA worked example and that the principal directions and exp
 
 **The E-step computes each sample's responsibilities from the current Gaussians, and the M-step refits each Gaussian's weight, mean and covariance as a responsibility-weighted average.**
 
-- The responsibility is $r_{ik} = \pi_k \mathcal{N}(\mathbf{x} _i \mid \boldsymbol{\mu} _k, \boldsymbol{\Sigma} _k) / \sum _j \pi_j \mathcal{N}(\mathbf{x} _i \mid \boldsymbol{\mu} _j, \boldsymbol{\Sigma} _j)$, by Bayes' rule.
-- With $N_k = \sum _i r_{ik}$, the M-step sets $\pi_k = N_k / n$, $\boldsymbol{\mu} _k = \sum _i r_{ik} \mathbf{x} _i / N_k$, and the weighted covariance.
+- The responsibility is $r _{ik} = \pi_k \mathcal{N}(\mathbf{x} _i \mid \boldsymbol{\mu} _k, \boldsymbol{\Sigma} _k) / \sum _j \pi_j \mathcal{N}(\mathbf{x} _i \mid \boldsymbol{\mu} _j, \boldsymbol{\Sigma} _j)$, by Bayes' rule.
+- With $N_k = \sum _i r _{ik}$, the M-step sets $\pi_k = N_k / n$, $\boldsymbol{\mu} _k = \sum _i r _{ik} \mathbf{x} _i / N_k$, and the weighted covariance.
 - Each iteration never lowers the likelihood, because the E-step makes a lower bound tight and the M-step raises the bound. EM is started from k-means and run from several starts, because it finds only a local optimum.
 - A small value is added to each covariance, because a component collapsing onto one point would make the likelihood unbounded.
 
