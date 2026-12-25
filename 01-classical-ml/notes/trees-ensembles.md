@@ -219,17 +219,24 @@ flowchart TD
 
 **Worked example with the squared error.** Take three samples with targets 1, 3 and 8, trees with a single split, and a learning rate $\eta = 0.5$, which is the fraction of each tree's correction that is added. The error of each sample, $y - F$, is called its residual: it is what the current prediction $F$ still misses. Each new tree is trained to predict the residuals, not the targets:
 
-| Step | Prediction for the samples | Errors $y - F$ (residuals) | Sum of squared errors |
-| --- | --- | --- | --- |
-| Start: predict the mean, 4 | 4, 4, 4 | −3, −1, 4 | 26 |
-| Tree 1 separates sample 3 and predicts the mean residual on each side: −2 and 4 | $4 + 0.5 \cdot (-2) = 3$, 3, $4 + 0.5 \cdot 4 = 6$ | −2, 0, 2 | 8 |
-| Tree 2 separates sample 1 and predicts −2 and 1 | $3 - 1 = 2$, $3 + 0.5 = 3.5$, $6 + 0.5 = 6.5$ | −1, −0.5, 1.5 | 3.5 |
+| | Target $y$ | Start $F_0$ | Residual | Tree 1 predicts | New $F_1 = F_0 + 0.5 \cdot h_1$ | Residual | Tree 2 predicts | New $F_2 = F_1 + 0.5 \cdot h_2$ | Residual |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Sample 1 | 1 | 4 | −3 | −2 | 3 | −2 | −2 | 2 | −1 |
+| Sample 2 | 3 | 4 | −1 | −2 | 3 | 0 | 1 | 3.5 | −0.5 |
+| Sample 3 | 8 | 4 | 4 | 4 | 6 | 2 | 1 | 6.5 | 1.5 |
+| Sum of squared errors | | | 26 | | | 8 | | | 3.5 |
 
-**How tree 1 is built.** Tree 1 is a regression tree fitted to the residuals −3, −1 and 4. Separating sample 3 leaves −3 and −1 on one side and 4 on the other. Each leaf predicts the mean residual of its samples, $(-3 - 1) / 2 = -2$ and 4, and the squared error of the residuals around these means is $1 + 1 + 0 = 2$. Separating sample 1 instead would give leaves −3 and $(-1 + 4) / 2 = 1.5$, with squared error $0 + 6.25 + 6.25 = 12.5$, so tree 1 separates sample 3. Tree 2 is fitted the same way to the new residuals −2, 0 and 2. Here both possible splits give a squared error of 2, and the table uses the one that separates sample 1.
+![The worked example after the start, tree 1 and tree 2, with the residuals drawn as arrows from each prediction to its target](../assets/boosting-worked-example.png)
+
+**Start.** The model predicts the mean of the targets, $(1 + 3 + 8) / 3 = 4$, for every sample, which leaves the residuals −3, −1 and 4.
+
+**Tree 1.** Tree 1 is a regression tree fitted to the residuals −3, −1 and 4. Separating sample 3 leaves −3 and −1 on one side and 4 on the other. Each leaf predicts the mean residual of its samples, $(-3 - 1) / 2 = -2$ and 4. The tree scores the split by how far each residual is from its leaf's prediction: $(-3 + 2)^2 + (-1 + 2)^2 + (4 - 4)^2 = 1 + 1 + 0 = 2$. Separating sample 1 instead would give leaves −3 and $(-1 + 4) / 2 = 1.5$, with score $(-3 + 3)^2 + (-1 - 1.5)^2 + (4 - 1.5)^2 = 0 + 6.25 + 6.25 = 12.5$, so tree 1 separates sample 3. Adding half of its predictions moves the model to 3, 3 and 6.
+
+**Tree 2.** Tree 2 is fitted the same way to the new residuals −2, 0 and 2. Here both possible splits give a score of 2, and the table uses the one that separates sample 1, with leaves −2 and $(0 + 2) / 2 = 1$. Adding half of its predictions moves the model to 2, 3.5 and 6.5.
 
 **Why only half of each tree is added.** With $\eta = 1$, tree 1 alone would change the predictions to 2, 2 and 8, and the sum of squared errors would fall from 26 to 2 in one step. On real data, the residuals also contain noise, and full steps start fitting that noise after only a few trees. Small steps make each tree correct only part of the error, so the model approaches the data gradually and generalizes better.
 
-Each tree is fitted to the current errors, and the errors shrink with every tree. The figure shows the same process on a noisy curve: with single-split trees and $\eta = 0.3$, the fit starts as one step and becomes smoother as trees are added.
+Each tree is fitted to the current errors, and the errors shrink with every tree. The next figure shows the same process on a noisy curve: with single-split trees and $\eta = 0.3$, the fit starts as one step and becomes smoother as trees are added.
 
 ![Boosting with single-split trees fitting a noisy sine curve after 1, 3, 10 and 100 trees](../assets/boosting-steps.png)
 
