@@ -154,10 +154,11 @@ The second term shrinks as trees are added, but the first does not. If the trees
 **The idea.** A golfer rarely sinks the ball with one shot. The first shot gets close, and each following shot corrects the remaining distance. Boosting builds a model the same way: it starts with a simple guess, then adds small trees one after another, each trained to correct the errors that the model still makes.
 
 ```mermaid
-flowchart LR
-    F0["Start: predict the mean"] --> R1["Compute the errors"] --> T1["Fit a small tree to the errors"] --> F1["Add a small step of it"]
-    F1 --> R2["Compute the new errors"] --> T2["Fit another small tree"] --> F2["Add a small step of it"]
-    F2 --> M["Repeat for M trees"]
+flowchart TD
+    F0["Start: predict the mean"] --> R["Compute the errors of the current model"]
+    R --> T["Fit a small tree to the errors"]
+    T --> A["Add a small step of the tree to the model"]
+    A -->|"repeat for M trees"| R
 ```
 
 **Worked example with the squared error.** Take three samples with targets 1, 3 and 8, trees with a single split, and a learning rate $\eta = 0.5$, which is the fraction of each tree's correction that is added:
