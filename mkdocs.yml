@@ -88,6 +88,7 @@ nav:
       - Evaluation and calibration: 01-classical-ml/notes/evaluation.md
       - Support vector machines: 01-classical-ml/notes/svm.md
       - Decision trees and ensembles: 01-classical-ml/notes/trees-ensembles.md
+      - Unsupervised learning: 01-classical-ml/notes/unsupervised.md
   - Templates:
       - Paper summary: templates/paper-summary.md
       - Concept note: templates/concept-note.md

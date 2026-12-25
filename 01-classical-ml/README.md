@@ -9,14 +9,7 @@ This phase covers the classical models that later phases build on, at the depth 
 | [Evaluation and calibration](notes/evaluation.md) | Precision, recall and F1, ROC and precision–recall curves, choosing a threshold, calibration and Platt scaling, regression metrics, validation splits and leakage | [`evaluation.py`](code/evaluation.py) |
 | [Support vector machines](notes/svm.md) | Hard and soft margins, hinge loss, the dual and support vectors, the kernel trick, comparison with logistic regression | [`svm.py`](code/svm.py) |
 | [Decision trees and ensembles](notes/trees-ensembles.md) | Split criteria (Gini, entropy, variance), controlling tree size, bagging and random forests, gradient boosting and XGBoost, bagging compared with boosting | [`trees_ensembles.py`](code/trees_ensembles.py) |
-
-## Notes still to write
-
-Each of these questions moves into its note when the note is written.
-
-| Topic | Interview questions to answer |
-| --- | --- |
-| Unsupervised learning: PCA, k-means and Gaussian mixtures | How does PCA relate to the SVD, and how do you choose the number of components? How does k-means work, and what are its failure modes? How does EM fit a Gaussian mixture model, and how is it related to k-means? |
+| [Unsupervised learning](notes/unsupervised.md) | PCA and its link to the SVD, choosing the number of components, k-means and k-means++, choosing k and failure modes, Gaussian mixtures and EM, k-means as a limit of EM | [`unsupervised.py`](code/unsupervised.py) |
 
 ## Cross-topic interview questions
 
