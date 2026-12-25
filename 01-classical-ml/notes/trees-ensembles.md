@@ -28,7 +28,7 @@ flowchart TD
     C -->|no| G["Failure, 85 percent of training grasps"]
 ```
 
-To predict, a sample starts at the top question and follows the answers down to a leaf. An object 3 cm wide on a surface with friction 0.7 answers "yes" to the first question and "yes" to the second, so it reaches the leaf "Success". The leaf's percentage is the share of training samples in that leaf with that outcome, so the tree also gives a probability. For a regression task, a leaf predicts the mean target of its training samples instead.
+To predict, a sample starts at the top question and follows the answers down to a leaf. An object 3 cm wide on a surface with friction 0.7 answers "yes" to the first question and "yes" to the second, so it reaches the leaf "Success". The leaf's percentage is the share of training samples in that leaf with that outcome, so the tree also gives a probability. For example, if 50 training grasps reach the leaf "Success" and 45 of them succeeded, the leaf predicts success with probability 45 / 50 = 0.9. For a regression task, a leaf predicts the mean target of its training samples instead.
 
 Each question tests one feature against a threshold, so the tree cuts the feature space into rectangles, one per leaf. The figure in section 2 shows these rectangles on two-dimensional data.
 
@@ -46,7 +46,15 @@ For a node with 10 samples of two classes:
 | 8 and 2 | 0.8 and 0.2 | $1 - 0.64 - 0.04 = 0.32$ | Mostly one class |
 | 5 and 5 | 0.5 and 0.5 | $1 - 0.25 - 0.25 = 0.5$ | Most mixed |
 
-The Gini impurity is the probability of labelling a sample wrongly if labels were drawn at random from the node's own class proportions. The other common measure is entropy, $-\sum_k p_k \log_2 p_k$, which is also zero for a pure node and largest for an even mix.
+The Gini impurity is the probability of labelling a sample wrongly if labels were drawn at random from the node's own class proportions. A sample of class $k$ is picked with probability $p_k$, and its drawn label is wrong with probability $1 - p_k$, so:
+
+$$
+P(\text{wrong}) = \sum_k p_k (1 - p_k) = \sum_k p_k - \sum_k p_k^2 = 1 - \sum_k p_k^2
+$$
+
+The last step uses $\sum_k p_k = 1$. For the node with 8 and 2 samples, this gives $0.8 \cdot 0.2 + 0.2 \cdot 0.8 = 0.32$, the value in the table.
+
+The other common measure is entropy, $-\sum_k p_k \log_2 p_k$, which is also zero for a pure node and largest for an even mix.
 
 ![Gini impurity and entropy of a two-class node against the share of class 1](../assets/trees-impurity.png)
 
@@ -147,9 +155,57 @@ The second term shrinks as trees are added, but the first does not. If the trees
 
 **Example:** on the moons, a random forest of 100 trees reaches 88.6% test accuracy, against 84.5% for one fully grown tree, and its out-of-bag accuracy of 86.7% is close to the test value.
 
-**Feature importance.** Tree ensembles can report how much each feature contributes, which is one reason they are popular. The default, impurity-based importance adds up each feature's impurity drops over all splits. It favours features with many distinct values, such as continuous measurements or identifiers, because they offer more possible splits, and it is measured on the training data. Permutation importance is more reliable: it shuffles one feature's values in the validation data and measures how much the score drops. With both methods, two correlated features share their importance, so each can look less important than it is.
+### 4. Feature importance
 
-### 4. Boosting
+Feature importance is a score for each feature that says how much a trained model relies on it. Tree ensembles provide it almost for free, which is one reason they are popular. There are two common ways to compute it.
+
+**Impurity-based importance adds up how much each feature lowered the impurity, over every split that used it.** Each split's drop $\Delta_t$ is weighted by the share of training samples $n_t / n$ that reached its node, so a split near the top counts more than one deep in the tree:
+
+$$
+\text{Imp}(j) = \sum_{\text{splits } t \text{ on feature } j} \frac{n_t}{n} \Delta_t
+$$
+
+The scores are averaged over all the trees and scaled to sum to 1. This is the default in most libraries.
+
+**Example:** a tree trained on 100 grasps has three splits:
+
+| Split | Feature | Samples at the node | Gini drop $\Delta$ | Weighted drop |
+| --- | --- | --- | --- | --- |
+| Root | width | 100 | 0.20 | $1.0 \cdot 0.20 = 0.20$ |
+| Left child | friction | 60 | 0.10 | $0.6 \cdot 0.10 = 0.06$ |
+| Right child | width | 40 | 0.05 | $0.4 \cdot 0.05 = 0.02$ |
+
+Width gets $0.20 + 0.02 = 0.22$ and friction gets $0.06$. After scaling, width has importance $0.22 / 0.28 \approx 0.79$ and friction $0.21$. Mass was never used, so it gets 0.
+
+**Permutation importance shuffles one feature's values in the validation data and measures how much the score drops.** Shuffling keeps the values realistic but breaks their link to the samples, so the column no longer carries information. The steps are: measure the validation score, shuffle one column, measure the score again, and take the drop as that feature's importance. Then restore the column and repeat for each feature, averaging over a few shuffles.
+
+**Example:** a model with 90% validation accuracy, trained on data that also contains a grasp ID number with a different value for every sample:
+
+| Feature shuffled | Validation accuracy | Permutation importance |
+| --- | --- | --- |
+| None | 0.90 | — |
+| Width | 0.70 | 0.20 |
+| Friction | 0.84 | 0.06 |
+| Mass | 0.89 | 0.01 |
+| Grasp ID | 0.90 | 0.00 |
+
+- **Impurity-based importance favours features with many distinct values.**
+
+    A feature with many distinct values, such as a continuous measurement or an ID number, offers many possible thresholds. A deep tree can always find one that separates a few noisy samples, and these small drops add up. In the example, the grasp ID gets an impurity-based importance above zero, although its permutation importance is 0.
+
+- **Impurity-based importance is measured on the training data; permutation importance on validation data is more reliable.**
+
+    Splits that only memorize training noise still earn impurity credit. Permutation importance measures what the model needs on new data, at the cost of predicting the validation set again for every feature.
+
+- **Correlated features share their importance, so each can look unimportant.**
+
+    Suppose the data has both the object width and the gripper opening, which is almost the same number. The trees use one at some splits and the other at others, so the impurity credit is divided. Shuffling one of them hardly lowers the score, because the model still has the other. Each then looks unimportant, although removing both would hurt the model badly.
+
+- **Importance is not causation.**
+
+    A high importance means the model relies on the feature, not that the feature causes the outcome. SHAP values go further and split each single prediction into one contribution per feature, at a higher computational cost.
+
+### 5. Boosting
 
 **The idea.** A golfer rarely sinks the ball with one shot. The first shot gets close, and each following shot corrects the remaining distance. Boosting builds a model the same way: it starts with a simple guess, then adds small trees one after another, each trained to correct the errors that the model still makes.
 
@@ -207,7 +263,7 @@ Each tree $h_m$ is fitted to the negative gradient of the loss $L$ at the curren
 
 ![Training and test logistic loss of gradient boosting against the number of trees, for learning rates 0.5 and 0.1](../assets/boosting-curve.png)
 
-### 5. Bagging compared with boosting
+### 6. Bagging compared with boosting
 
 ![Decision boundaries on two moons of a fully grown tree, a random forest and gradient boosting](../assets/trees-boundaries.png)
 
@@ -244,7 +300,7 @@ right = onehot.sum(0) - left
 child = (n_left * gini(left) + (n - n_left) * gini(right)) / n
 ```
 
-The tests check the Gini impurity and entropy of a known node, check that the first split matches scikit-learn's for classification and regression, check that a depth-3 tree agrees with scikit-learn on at least 99% of the test samples, check that the forest beats a single deep tree, check that the boosting training loss decreases, check the worked boosting example of section 4, and check the formula for the variance of an average by simulation.
+The tests check the Gini impurity and entropy of a known node, check that the first split matches scikit-learn's for classification and regression, check that a depth-3 tree agrees with scikit-learn on at least 99% of the test samples, check that the forest beats a single deep tree, check that the boosting training loss decreases, check the worked boosting example of section 5, and check the formula for the variance of an average by simulation.
 
 ## Interview questions
 
