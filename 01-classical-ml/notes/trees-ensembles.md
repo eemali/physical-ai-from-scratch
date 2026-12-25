@@ -217,13 +217,17 @@ flowchart TD
     A -->|"repeat for M trees"| R
 ```
 
-**Worked example with the squared error.** Take three samples with targets 1, 3 and 8, trees with a single split, and a learning rate $\eta = 0.5$, which is the fraction of each tree's correction that is added:
+**Worked example with the squared error.** Take three samples with targets 1, 3 and 8, trees with a single split, and a learning rate $\eta = 0.5$, which is the fraction of each tree's correction that is added. The error of each sample, $y - F$, is called its residual: it is what the current prediction $F$ still misses. Each new tree is trained to predict the residuals, not the targets:
 
 | Step | Prediction for the samples | Errors $y - F$ (residuals) | Sum of squared errors |
 | --- | --- | --- | --- |
 | Start: predict the mean, 4 | 4, 4, 4 | −3, −1, 4 | 26 |
 | Tree 1 separates sample 3 and predicts the mean residual on each side: −2 and 4 | $4 + 0.5 \cdot (-2) = 3$, 3, $4 + 0.5 \cdot 4 = 6$ | −2, 0, 2 | 8 |
 | Tree 2 separates sample 1 and predicts −2 and 1 | $3 - 1 = 2$, $3 + 0.5 = 3.5$, $6 + 0.5 = 6.5$ | −1, −0.5, 1.5 | 3.5 |
+
+**How tree 1 is built.** Tree 1 is a regression tree fitted to the residuals −3, −1 and 4. Separating sample 3 leaves −3 and −1 on one side and 4 on the other. Each leaf predicts the mean residual of its samples, $(-3 - 1) / 2 = -2$ and 4, and the squared error of the residuals around these means is $1 + 1 + 0 = 2$. Separating sample 1 instead would give leaves −3 and $(-1 + 4) / 2 = 1.5$, with squared error $0 + 6.25 + 6.25 = 12.5$, so tree 1 separates sample 3. Tree 2 is fitted the same way to the new residuals −2, 0 and 2. Here both possible splits give a squared error of 2, and the table uses the one that separates sample 1.
+
+**Why only half of each tree is added.** With $\eta = 1$, tree 1 alone would change the predictions to 2, 2 and 8, and the sum of squared errors would fall from 26 to 2 in one step. On real data, the residuals also contain noise, and full steps start fitting that noise after only a few trees. Small steps make each tree correct only part of the error, so the model approaches the data gradually and generalizes better.
 
 Each tree is fitted to the current errors, and the errors shrink with every tree. The figure shows the same process on a noisy curve: with single-split trees and $\eta = 0.3$, the fit starts as one step and becomes smoother as trees are added.
 
@@ -235,7 +239,11 @@ $$
 F_m(\mathbf{x}) = F_{m-1}(\mathbf{x}) + \eta h_m(\mathbf{x}), \qquad h_m \approx -\frac{\partial L(y, F)}{\partial F} \Big|_{F = F_{m-1}}
 $$
 
-Each tree $h_m$ is fitted to the negative gradient of the loss $L$ at the current predictions. For the squared error, the negative gradient is exactly the residual $y - F$, as in the example. For classification with the logistic loss, the model predicts a logit $F$ with probability $p = \sigma(F)$, and the negative gradient is $y - p$, the residual in probability. This is why the method is called gradient boosting: each tree is one step of gradient descent, taken on the predictions instead of on weights.
+In words, each tree $h_m$ is fitted to the direction in which the predictions should move to lower the loss $L$, which is the negative gradient of the loss with respect to the predictions. For the squared error, this negative gradient is exactly the residual $y - F$, so the worked example above already is gradient boosting. This is why the method is called gradient boosting: each tree is one step of gradient descent, taken on the predictions instead of on weights.
+
+**Boosting for classification.** For two classes, the model predicts a logit $F$, the log-odds of class 1, and turns it into a probability with $p = \sigma(F) = 1 / (1 + e^{-F})$. With the logistic loss, the negative gradient is $y - p$, the residual in probability.
+
+**Example:** with equal numbers of each class, the starting logit is $F = 0$, so every sample has $p = 0.5$. A positive sample ($y = 1$) has residual $1 - 0.5 = 0.5$, and a negative sample ($y = 0$) has residual $0 - 0.5 = -0.5$. If the first tree puts only positive samples in a leaf, the Newton step in the collapsible box below gives that leaf the value $\sum (y_i - p_i) / \sum p_i (1 - p_i) = 0.5 / 0.25 = 2$. With $\eta = 0.1$, those samples move to $F = 0.2$ and $p = \sigma(0.2) \approx 0.55$, a small step toward the correct class.
 
 <details markdown="1">
 <summary>Why the trees fit the negative gradient, and how XGBoost sets the leaf values</summary>
@@ -259,7 +267,7 @@ Each tree $h_m$ is fitted to the negative gradient of the loss $L$ at the curren
 
     They use Newton steps for the leaf values, add penalties on the number of leaves and the size of their values, bin each feature into a histogram so that finding splits is fast, and handle missing values. LightGBM also grows each tree leaf by leaf, splitting whichever leaf lowers the loss most.
 
-**Example:** on the moons, gradient boosting with depth-3 trees and a learning rate of 0.1 reaches its lowest test loss, 0.250, after 76 trees, and 89.5% test accuracy after 100 trees. With a learning rate of 0.5, the lowest test loss, 0.259, comes after only 7 trees, and the test loss then rises steadily as the model fits the training noise, while the training loss keeps falling.
+**Example:** on the moons, gradient boosting with depth-3 trees and a learning rate of 0.1 reaches its lowest test loss, 0.250, after 76 trees, and 89.5% test accuracy after 100 trees. With a learning rate of 0.5, the lowest test loss, 0.259, comes after only 7 trees, and the test loss then rises steadily as the model fits the training noise, while the training loss keeps falling. In the figure, the dashed lines are the training loss and the solid lines the test loss, and the best number of trees is where a solid line reaches its lowest point.
 
 ![Training and test logistic loss of gradient boosting against the number of trees, for learning rates 0.5 and 0.1](../assets/boosting-curve.png)
 
