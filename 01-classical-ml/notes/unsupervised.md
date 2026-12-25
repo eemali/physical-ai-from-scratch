@@ -98,10 +98,10 @@ flowchart TD
 
 | Step | Centers | Clusters | Objective $J$ |
 | --- | --- | --- | --- |
-| Assign | 1 and 2 | {1} and {2, 3, 10, 11, 12} | $0 + (0 + 1 + 64 + 81 + 100) = 246$ |
-| Update | 1 and $(2 + 3 + 10 + 11 + 12) / 5 = 7.6$ | {1} and {2, 3, 10, 11, 12} | 89.2 |
-| Assign | 1 and 7.6 | {1, 2, 3} and {10, 11, 12} | 41.68 |
-| Update | 2 and 11 | {1, 2, 3} and {10, 11, 12} | $1 + 0 + 1 + 1 + 0 + 1 = 4$ |
+| Assign | 1 and 2 | $\lbrace 1 \rbrace$ and $\lbrace 2, 3, 10, 11, 12 \rbrace$ | $0 + (0 + 1 + 64 + 81 + 100) = 246$ |
+| Update | 1 and $(2 + 3 + 10 + 11 + 12) / 5 = 7.6$ | $\lbrace 1 \rbrace$ and $\lbrace 2, 3, 10, 11, 12 \rbrace$ | 89.2 |
+| Assign | 1 and 7.6 | $\lbrace 1, 2, 3 \rbrace$ and $\lbrace 10, 11, 12 \rbrace$ | 41.68 |
+| Update | 2 and 11 | $\lbrace 1, 2, 3 \rbrace$ and $\lbrace 10, 11, 12 \rbrace$ | $1 + 0 + 1 + 1 + 0 + 1 = 4$ |
 | Assign | 2 and 11 | no change, so stop | 4 |
 
 Point 2 starts with the second center, but once that center moves to 7.6, points 2 and 3 are closer to the first center and switch clusters. Every step lowers the objective. The figure shows the same process on three 2D blobs, from a poor start to convergence after 6 iterations.
