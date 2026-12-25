@@ -194,16 +194,39 @@ In the M-step, component 1 has $N_1 = 3.755$ effective samples and component 2 h
 <details markdown="1">
 <summary>Why each EM iteration never lowers the likelihood</summary>
 
-1. For any distribution $q(k)$ over the components, the log-likelihood of a sample splits into two parts: $\log p(\mathbf{x}) = \sum _k q(k) \log \frac{p(\mathbf{x}, k)}{q(k)} + \text{KL}\big(q(k) \enspace \Vert \enspace p(k \mid \mathbf{x})\big)$.
+1. For any distribution $q(k)$ over the components, the log-likelihood of a sample splits into two parts. Bayes' rule, $p(\mathbf{x}, k) = p(k \mid \mathbf{x}) p(\mathbf{x})$, gives $\log p(\mathbf{x}) = \log p(\mathbf{x}, k) - \log p(k \mid \mathbf{x})$ for every $k$. Averaging this over $k$ with the weights $q(k)$, which sum to 1, and then adding and subtracting $\sum _k q(k) \log q(k)$ gives:
+
+    $$\log p(\mathbf{x}) = \sum _k q(k) \log \frac{p(\mathbf{x}, k)}{q(k)} + \sum _k q(k) \log \frac{q(k)}{p(k \mid \mathbf{x})}$$
+
+    The second sum is the KL divergence $\text{KL}\big(q(k) \enspace \Vert \enspace p(k \mid \mathbf{x})\big)$.
+
 2. The KL divergence is never negative, so the first part, called the evidence lower bound, is never above $\log p(\mathbf{x})$.
+
 3. The E-step sets $q(k) = p(k \mid \mathbf{x})$, the responsibilities. The KL divergence becomes zero, so the bound touches the log-likelihood.
-4. The M-step changes the parameters to maximize the bound with $q$ fixed, so the bound rises or stays the same. The log-likelihood is at least the bound, so it cannot fall below its old value.
+
+4. The M-step keeps $q$ fixed and chooses the new parameters $\theta'$ that maximize the bound. The old parameters $\theta$ were one of the candidates, so the bound cannot fall. The log-likelihood is at least the bound for any parameters, by point 2. Together, with the equality from point 3:
+
+    $$\log L(\theta') \ge \text{ELBO}(q, \theta') \ge \text{ELBO}(q, \theta) = \log L(\theta)$$
+
+    After the M-step, $q$ is no longer the posterior under $\theta'$, so the KL gap reopens and the log-likelihood can rise by more than the bound; the next E-step closes the gap again. The M-step works on the bound instead of the log-likelihood because of where the log sits. The log-likelihood has the log outside the sum over components:
+
+    $$\log L(\theta) = \sum _i \log \sum _k \pi_k \mathcal{N}(\mathbf{x} _i \mid \boldsymbol{\mu} _k, \boldsymbol{\Sigma} _k)$$
+
+    The bound, with $q$ fixed, has the log inside the sum:
+
+    $$\text{ELBO}(q, \theta) = \sum _i \sum _k q _{ik} \big( \log \pi_k + \log \mathcal{N}(\mathbf{x} _i \mid \boldsymbol{\mu} _k, \boldsymbol{\Sigma} _k) \big) - \sum _i \sum _k q _{ik} \log q _{ik}$$
+
+    In the bound, each component's parameters appear only in its own terms, so they can be found separately in closed form, as in the M-step table; the last sum does not depend on the parameters. In the log-likelihood, the log of a sum ties all the components together, so there is no closed-form maximum.
 
 </details>
 
 - **EM never lowers the likelihood, but it can stop at a local optimum or too early.**
 
-    The result depends on the starting parameters, so EM is usually started from k-means and run from several starts. The stopping tolerance also matters. On the elongated clusters, scikit-learn's default tolerance of $10^{-3}$ stops while the likelihood is still rising slowly, at an average log-likelihood of $-4.38$. A tight tolerance continues to the much better $-3.79$ that this note's code also reaches.
+    The result depends on the starting parameters, so EM is usually started from k-means and run from several starts. The stopping tolerance also matters. EM stops when one iteration raises the average log-likelihood by less than the tolerance:
+
+    $$\frac{\log L _{\text{new}} - \log L _{\text{old}}}{n} < \text{tol}$$
+
+    It also stops after a maximum number of iterations, 100 by default in scikit-learn. Dividing by the number of samples $n$ lets the same tolerance work for any dataset size. A small gain does not always mean the end, though: EM can pass through a slow stretch and then climb much further. On the elongated clusters, scikit-learn with its default tolerance of $10^{-3}$ stops after 8 iterations, at an average log-likelihood of $-4.38$. With a tolerance of $10^{-10}$, it continues for 165 iterations and reaches $-3.79$, a much better fit, which this note's code also reaches.
 
 - **k-means is the limit of EM with round, equal, shrinking clusters.**
 
@@ -215,7 +238,7 @@ In the M-step, component 1 has $N_1 = 3.755$ effective samples and component 2 h
 
 - **Choose the number of components with the Bayesian information criterion.**
 
-    The likelihood always rises with more components, so it cannot choose $K$ alone. The Bayesian information criterion, $\text{BIC} = -2 \log L + p \log n$, adds a penalty for the number of parameters $p$, and the $K$ with the lowest BIC is chosen. Full covariances have $d(d + 1)/2$ parameters per component, so in high dimensions diagonal or shared covariances are often used instead.
+    The likelihood always rises with more components, so it cannot choose $K$ alone. The Bayesian information criterion, $\text{BIC} = -2 \log L + m \log n$, adds a penalty for the number of free parameters $m$, where $\log L$ is the log-likelihood of the fitted mixture and $n$ the number of samples, and the $K$ with the lowest BIC is chosen. Full covariances have $d(d + 1)/2$ parameters per component, so in high dimensions diagonal or shared covariances are often used instead.
 
 ### 4. k-means compared with Gaussian mixtures
 
