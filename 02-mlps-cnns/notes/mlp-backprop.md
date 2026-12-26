@@ -75,9 +75,9 @@ $$
 
 ### 2. Activation functions
 
-![Sigmoid, tanh, ReLU, leaky ReLU and GELU, each with its derivative](../assets/activations.png)
+![Sigmoid, tanh, ReLU, leaky ReLU and GELU in one panel, and their derivatives in another](../assets/activations.png)
 
-The figure shows the common activation functions as solid lines and their derivatives as dashed lines. The derivative matters as much as the function: during backpropagation, every gradient that flows back through a neuron is multiplied by $f'(z)$.
+The left panel shows the common activation functions, and the right panel their derivatives. The derivative matters as much as the function: during backpropagation, every gradient that flows back through a neuron is multiplied by $f'(z)$.
 
 **Sigmoid.** $\sigma(z) = 1 / (1 + e^{-z})$ squashes any input into $(0, 1)$. Its derivative is $\sigma(z)(1 - \sigma(z))$, which is at most 0.25, at $z = 0$, and close to zero for large positive or negative inputs.
 

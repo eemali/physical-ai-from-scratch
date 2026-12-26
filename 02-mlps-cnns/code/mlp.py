@@ -224,31 +224,35 @@ def plot_xor(out: Path | None = None) -> None:
 
 
 def plot_activations(out: Path | None = None) -> None:
-    """Each activation function with its derivative."""
+    """All the activation functions in one panel, and all their derivatives in another."""
     import matplotlib.pyplot as plt
 
     x = torch.linspace(-4, 4, 801, requires_grad=True)
     funcs = [
-        ("Sigmoid", torch.sigmoid, "slope at most 0.25"),
-        ("Tanh", torch.tanh, "slope at most 1, zero-centered"),
-        ("ReLU", torch.relu, "slope 0 for z < 0, 1 for z > 0"),
-        (
-            "Leaky ReLU (0.1)",
-            lambda t: torch.nn.functional.leaky_relu(t, 0.1),
-            "slope 0.1 for z < 0",
-        ),
-        ("GELU", torch.nn.functional.gelu, "smooth version of ReLU"),
+        ("sigmoid", torch.sigmoid, "-"),
+        ("tanh", torch.tanh, "-"),
+        ("ReLU", torch.relu, "-"),
+        ("leaky ReLU (0.1)", lambda t: torch.nn.functional.leaky_relu(t, 0.1), "--"),
+        ("GELU", torch.nn.functional.gelu, "-"),
     ]
-    fig, axes = plt.subplots(1, 5, figsize=(20, 4), sharex=True)
-    for ax, (name, f, note) in zip(axes, funcs, strict=True):
+    fig, axes = plt.subplots(1, 2, figsize=(12, 4.5))
+    for name, f, ls in funcs:
         y = f(x)
         (g,) = torch.autograd.grad(y.sum(), x)
-        ax.plot(x.detach(), y.detach(), c="tab:blue", lw=2, label="f(z)")
-        ax.plot(x.detach(), g, c="tab:red", lw=2, ls="--", label="f'(z)")
+        axes[0].plot(x.detach(), y.detach(), lw=2, ls=ls, label=name)
+        axes[1].plot(x.detach(), g, lw=2, ls=ls, label=name)
+    for ax in axes:
         ax.axhline(0, c="gray", lw=0.5)
         ax.axvline(0, c="gray", lw=0.5)
-        ax.set(title=f"{name}\n{note}", xlabel="z", ylim=(-1.2, 2.2))
-    axes[0].legend(loc="upper left", fontsize=9)
+    axes[0].set(title="Activation functions", xlabel="z", ylabel="f(z)", ylim=(-1.5, 4))
+    axes[1].set(title="Their derivatives", xlabel="z", ylabel="f'(z)", ylim=(-0.2, 1.2))
+    axes[1].annotate(
+        "sigmoid: at most 0.25", xy=(0, 0.25), xytext=(1.2, 0.45), arrowprops={"arrowstyle": "->"}
+    )
+    axes[1].annotate(
+        "ReLU: zero for z < 0", xy=(-2.5, 0), xytext=(-3.9, 0.3), arrowprops={"arrowstyle": "->"}
+    )
+    axes[0].legend(fontsize=8)
     _show_or_save(fig, out)
 
 
