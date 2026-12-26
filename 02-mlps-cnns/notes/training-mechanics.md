@@ -79,15 +79,19 @@ where $n _{\text{in}}$ is the number of inputs to the layer.
 
 ### 2. Normalization
 
-**Batch normalization.** Batch normalization (batch norm) standardizes each feature over the current mini-batch, then lets the network rescale it. For one feature with values $x_1, \dots, x_m$ in a batch of $m$ samples:
+**Batch normalization.** Batch normalization (batch norm) standardizes each feature over the current mini-batch, then lets the network rescale it. For a batch of $m$ samples, each a feature vector $\mathbf{x} _i$ with $d$ features:
 
-1. Compute the batch mean $\mu$ and the batch variance $\sigma^2$ of that feature.
-2. Standardize each value: $\hat{x} _i = (x_i - \mu) / \sqrt{\sigma^2 + \epsilon}$, where a small $\epsilon$ such as $10^{-5}$ avoids division by zero.
-3. Rescale and shift with two learnable parameters, $y_i = \gamma \hat{x} _i + \beta$, which start at $\gamma = 1$ and $\beta = 0$.
+1. Compute the batch mean and the batch variance of every feature, as vectors with $d$ entries, where the square is taken entry by entry:
+
+    $$\boldsymbol{\mu} = \frac{1}{m} \sum_{i=1}^{m} \mathbf{x} _i, \qquad \boldsymbol{\sigma}^2 = \frac{1}{m} \sum_{i=1}^{m} (\mathbf{x} _i - \boldsymbol{\mu})^2$$
+
+2. Standardize each sample, entry by entry: $\hat{\mathbf{x}} _i = (\mathbf{x} _i - \boldsymbol{\mu}) / \sqrt{\boldsymbol{\sigma}^2 + \epsilon}$, where a small $\epsilon$ such as $10^{-5}$ avoids division by zero.
+
+3. Rescale and shift with two learnable vectors of length $d$: $\mathbf{y} _i = \boldsymbol{\gamma} \odot \hat{\mathbf{x}} _i + \boldsymbol{\beta}$, starting at $\boldsymbol{\gamma} = \mathbf{1}$ and $\boldsymbol{\beta} = \mathbf{0}$.
+
+Each feature is standardized with its own mean and variance, independently of the other features. In a convolutional network, the same steps run per channel, with the mean and variance taken over all samples and all positions of that channel.
 
 Step 3 matters because a standardized feature with mean 0 and variance 1 may not be what the next layer needs. With $\gamma$ and $\beta$, the network can choose any mean and spread, and it can even undo the normalization if that is best.
-
-**Example:** one feature has the values 2, 4, 6 and 8 in a batch of four. The batch mean is 5 and the batch variance is $(9 + 1 + 1 + 9) / 4 = 5$, so the standardized values are $(2 - 5) / \sqrt{5} = -1.34$, then $-0.45$, $0.45$ and $1.34$. With $\gamma = 2$ and $\beta = 1$, the outputs would be $-1.68$, $0.11$, $1.89$ and $3.68$.
 
 **Training mode and evaluation mode.** At test time there may be a single sample, so batch statistics are not available, and the prediction for one sample should not depend on the others in its batch. During training, batch norm therefore keeps running averages of the mean and variance, updated after each batch as $\text{running} \leftarrow 0.9 \cdot \text{running} + 0.1 \cdot \text{batch value}$. In evaluation mode, it normalizes with these fixed running averages instead of the batch statistics. In PyTorch, `model.train()` and `model.eval()` switch between the two.
 
@@ -103,15 +107,28 @@ Step 3 matters because a standardized feature with mean 0 and variance 1 may not
 
     The batch statistics are noisy estimates, so very small batches, such as 2 to 8 samples in detection or segmentation, give poor normalization. The noise also acts as a mild regularizer. And the difference between the batch statistics in training and the running averages in evaluation is a frequent source of bugs: forgetting `model.eval()` at test time, or fine-tuning with tiny batches that corrupt the running averages.
 
-**Layer normalization.** Layer normalization (layer norm) applies the same three steps, but over the features of each sample instead of over the batch. Each sample is normalized on its own, so the result does not depend on the batch size or the other samples, and training and evaluation behave identically. It is the standard normalization in transformers and recurrent networks, where batch statistics are awkward because sequences have different lengths.
+**Layer normalization.** Layer normalization (layer norm) applies the same three steps, but over the features of each sample instead of over the batch. For one sample with features $x_1, \dots, x_d$:
 
-**Group normalization.** Group normalization splits the channels of each sample into groups and normalizes within each group. Like layer norm it does not depend on the batch, and it works well in convolutional networks trained with small batches.
+1. Compute the mean and the variance over its features, two numbers per sample: $\mu = \frac{1}{d} \sum_{j=1}^{d} x_j$ and $\sigma^2 = \frac{1}{d} \sum_{j=1}^{d} (x_j - \mu)^2$.
 
-| | Normalizes over | Depends on the batch | Typical use |
-| --- | --- | --- | --- |
-| Batch norm | each feature, across the samples of the batch | yes; running averages at test time | CNNs with reasonably large batches |
-| Layer norm | all features of one sample | no | transformers, recurrent networks |
-| Group norm | groups of channels of one sample | no | CNNs with small batches |
+2. Standardize each feature: $\hat{x} _j = (x_j - \mu) / \sqrt{\sigma^2 + \epsilon}$.
+
+3. Rescale and shift with a learnable $\gamma_j$ and $\beta_j$ per feature: $y_j = \gamma_j \hat{x} _j + \beta_j$.
+
+Batch norm computes one mean per feature, shared by the samples of the batch; layer norm computes one mean per sample, shared by its features. Each sample is normalized on its own, so the result does not depend on the batch size or the other samples, and training and evaluation behave identically. It is the standard normalization in transformers and recurrent networks, where batch statistics are awkward because sequences have different lengths.
+
+**Instance normalization.** Instance normalization (instance norm) applies the same steps to each channel of each sample on its own: the mean and variance are taken over that channel's $H \times W$ positions only, and each channel has a learnable $\gamma$ and $\beta$. Removing each image's channel statistics removes its overall contrast and color, its "style", which is why instance norm is used in style transfer and image generation. It has the fewest values to average of the four methods, and on a $1 \times 1$ feature map it fails completely, because a single value has zero variance.
+
+**Group normalization.** Group normalization splits the channels of each sample into groups and normalizes within each group. Like layer norm it does not depend on the batch, and it works well in convolutional networks trained with small batches. With a single group it equals layer norm, and with one channel per group it equals instance norm.
+
+For activations with $N$ samples, $C$ channels and $H \times W$ spatial positions, with the channels split into $G$ groups for group norm, the four methods compare as follows:
+
+| Method | Averages over | Separate statistics for each | Number of means | Values averaged for each mean | Depends on the batch | Typical use |
+| --- | --- | --- | --- | --- | --- | --- |
+| Batch norm | all samples and all positions | channel | $C$ | $N \cdot H \cdot W$ | yes; running averages at test time | CNNs with reasonably large batches |
+| Layer norm | all channels and all positions | sample | $N$ | $C \cdot H \cdot W$ | no | transformers, recurrent networks |
+| Instance norm | all positions | sample and channel | $N \cdot C$ | $H \cdot W$ | no | style transfer, image generation |
+| Group norm | a group of channels and all positions | sample and group | $N \cdot G$ | $(C / G) \cdot H \cdot W$ | no | CNNs with small batches |
 
 ### 3. Regularization
 
