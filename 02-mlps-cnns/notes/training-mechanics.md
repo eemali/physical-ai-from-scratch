@@ -75,7 +75,7 @@ where $n _{\text{in}}$ is the number of inputs to the layer.
 
 - **Small weights in the last layer give a sensible starting loss.**
 
-    If the logits start close to zero, the softmax predicts nearly uniform probabilities, and the first loss is about $\log K$ for $K$ classes. Some networks scale the last layer's weights down at initialization for this reason, so that training does not begin with confident, random predictions (see the checklist in section 5).
+    If the logits start close to zero, the softmax predicts nearly uniform probabilities, and the first loss is about $\log K$ for $K$ classes. To start with logits close to zero, some networks scale the last layer's weights down at initialization, so that training does not begin with confident, random predictions (see the checklist in section 5).
 
 ### 2. Normalization
 
