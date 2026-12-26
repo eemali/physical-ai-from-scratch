@@ -127,7 +127,11 @@ The softmax turns the logits $\mathbf{z}$ into probabilities that are positive a
 
 - **Compute the softmax and the cross-entropy with the log-sum-exp trick.**
 
-    Exponentials overflow for large logits: $e^{1000}$ is infinite in floating point. Subtracting the largest logit from every logit leaves the softmax unchanged, because the factor $e^{-\max}$ cancels between the numerator and the denominator, and keeps every exponential at most 1. The loss is computed directly as $\log \sum_j e^{z_j} - z_y$, without forming $\log p_y$ from a probability that may have rounded to zero. Libraries therefore take the logits, not the probabilities, as the input to the loss.
+    Exponentials overflow for large logits: $e^{1000}$ is infinite in floating point. Subtracting the largest logit from every logit leaves the softmax unchanged, because the factor $e^{-\max}$ cancels between the numerator and the denominator, and keeps every exponential at most 1. The loss is computed directly in log space, with the same shift by the largest logit $m$:
+
+    $$-\log p_y = \log \sum_j e^{z_j} - z_y = m + \log \sum_j e^{z_j - m} - z_y$$
+
+    This never forms $p_y$, which may round to zero: for logits $[0 \enspace 200]^\top$ with the true class first, $p_y \approx e^{-200}$ is zero in 32-bit floats, but the formula gives the correct loss, $200 + \log(1 + e^{-200}) - 0 \approx 200$. Libraries therefore take the logits, not the probabilities, as the input to the loss.
 
 ### 4. Backpropagation
 
