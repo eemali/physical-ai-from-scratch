@@ -21,6 +21,10 @@ docs = [
     "markdown-callouts",
 ]
 
+[tool.uv]
+# Install the docs tools too, so "uv run mkdocs serve" works without extra flags.
+default-groups = ["dev", "docs"]
+
 [tool.ruff]
 include = ["**/*.py"]
 line-length = 100
