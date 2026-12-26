@@ -356,7 +356,7 @@ The tests check that the hand-written batch norm matches `nn.BatchNorm1d` in tra
 
 - With a one-hot target, the loss keeps pushing the true logit toward infinity; with smoothing, finite logits reach the target.
 - It tends to improve calibration and generalization; $\epsilon = 0.1$ is common.
-- It slightly hurts tasks that need the exact predicted probabilities, such as knowledge distillation from the smoothed model.
+- It slightly hurts tasks that need the exact predicted probabilities, such as knowledge distillation from the smoothed model: every wrong class gets the same target, so the model stops ranking them by similarity (a dog image no longer scores "cat" above "truck"), and the student loses the information it learns most from.
 
 </details>
 
