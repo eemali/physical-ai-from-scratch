@@ -71,7 +71,7 @@ where $n _{\text{in}}$ is the number of inputs to the layer.
 
 - **PyTorch's default initialization for linear layers is smaller than He initialization.**
 
-    `nn.Linear` draws its weights uniformly with variance $1 / (3 n _{\text{in}})$, a sixth of He's $2 / n _{\text{in}}$. With ReLU, each layer then multiplies the variance by about $1/6$. In a shallow network this hardly matters, but in a deep one the signal all but disappears: the 10-layer network without batch normalization in section 2 uses this default and never starts learning. For deep networks without normalization, set the initialization explicitly.
+    `nn.Linear` draws its weights uniformly with variance $1 / (3 n _{\text{in}})$, a sixth of He's $2 / n _{\text{in}}$. With ReLU, each layer then multiplies the variance by about $1/6$. In a shallow network this hardly matters, but in a deep one the signal shrinks to almost nothing: the 10-layer network without batch normalization in section 2 uses this default and never starts learning. For deep networks without normalization, set the initialization explicitly.
 
 - **Small weights in the last layer give a sensible starting loss.**
 
