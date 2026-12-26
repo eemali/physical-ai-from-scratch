@@ -5,12 +5,12 @@ This phase builds neural networks from the ground up, at the depth that intervie
 | Note | Covers | Code |
 | --- | --- | --- |
 | [MLPs and backpropagation](notes/mlp-backprop.md) | Layers and the forward pass, why nonlinearities matter, activation functions, output layers and losses, backpropagation by hand, universal approximation, vanishing gradients | [`mlp.py`](code/mlp.py) |
+| [Training mechanics](notes/training-mechanics.md) | He and Xavier initialization, batch, layer and group normalization, dropout, data augmentation, early stopping, label smoothing, gradient clipping, mixed precision, debugging a training run | [`training.py`](code/training.py) |
 
 ## Notes still to write
 
 | Note | Covers |
 | --- | --- |
-| Training mechanics | Initialization, batch and layer normalization, dropout, data augmentation, debugging a training run |
 | Convolutions | Convolution and pooling layers, receptive fields, parameter sharing, output sizes |
 | CNN architectures | From LeNet and VGG to ResNet, residual connections, efficient networks |
 | Object detection | Anchors, two-stage and one-stage detectors, non-maximum suppression, IoU and mAP |

@@ -92,6 +92,7 @@ nav:
   - "Phase 2: MLPs and CNNs":
       - Overview: 02-mlps-cnns/README.md
       - MLPs and backpropagation: 02-mlps-cnns/notes/mlp-backprop.md
+      - Training mechanics: 02-mlps-cnns/notes/training-mechanics.md
   - Templates:
       - Paper summary: templates/paper-summary.md
       - Concept note: templates/concept-note.md
