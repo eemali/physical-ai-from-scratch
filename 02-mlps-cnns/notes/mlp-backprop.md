@@ -322,7 +322,7 @@ The tests check that the hand-set XOR weights classify all four points, check ev
 **Neurons in a layer with identical weights compute the same output, receive the same gradient and make the same update, so they stay identical and the layer acts like one neuron.**
 
 - Random initialization breaks this symmetry. Biases can start at zero.
-- The scale matters too: variance $2 / n_{\text{in}}$ for ReLU (He), or about $1 / n_{\text{in}}$ for tanh (LeCun; Xavier uses $2 / (n_{\text{in}} + n_{\text{out}})$) keeps the signal's size roughly constant across layers.
+- The scale matters too: variance $2 / n_{\text{in}}$ for ReLU (He), or about $1 / n_{\text{in}}$ for tanh (LeCun; Xavier uses $2 / (n _{\text{in}} + n _{\text{out}})$) keeps the signal's size roughly constant across layers.
 
 </details>
 
