@@ -29,6 +29,6 @@ line-length = 100
 select = ["E", "F", "I", "B", "UP"]
 
 [tool.pytest.ini_options]
-testpaths = ["00-math", "01-classical-ml"]
+testpaths = ["00-math", "01-classical-ml", "02-mlps-cnns"]
 # Tests live in the code files themselves, as test_ functions.
 python_files = ["*.py"]

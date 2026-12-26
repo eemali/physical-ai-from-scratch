@@ -89,6 +89,9 @@ nav:
       - Support vector machines: 01-classical-ml/notes/svm.md
       - Decision trees and ensembles: 01-classical-ml/notes/trees-ensembles.md
       - Unsupervised learning: 01-classical-ml/notes/unsupervised.md
+  - "Phase 2: MLPs and CNNs":
+      - Overview: 02-mlps-cnns/README.md
+      - MLPs and backpropagation: 02-mlps-cnns/notes/mlp-backprop.md
   - Templates:
       - Paper summary: templates/paper-summary.md
       - Concept note: templates/concept-note.md
