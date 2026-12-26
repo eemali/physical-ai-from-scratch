@@ -121,7 +121,11 @@ Batch norm computes one mean per feature, shared by the samples of the batch; la
 
 **Group normalization.** Group normalization splits the channels of each sample into groups and normalizes within each group. Like layer norm it does not depend on the batch, and it works well in convolutional networks trained with small batches. With a single group it equals layer norm, and with one channel per group it equals instance norm.
 
-For activations with $N$ samples, $C$ channels and $H \times W$ spatial positions, with the channels split into $G$ groups for group norm, the four methods compare as follows:
+For activations with $N$ samples, $C$ channels and $H \times W$ spatial positions, with the channels split into $G$ groups for group norm, the figure shows which values each method normalizes together. Each box is the activation tensor of one batch, and the shaded block marks the values that share one mean and variance. Only batch norm's block covers several samples, which is why only batch norm depends on the batch.
+
+![The activation tensor drawn as a box for batch, layer, instance and group norm, with the values that share one mean and variance shaded](../assets/normalization-regions.png)
+
+The table compares the four methods:
 
 | Method | Averages over | Separate statistics for each | Number of means | Values averaged for each mean | Depends on the batch | Typical use |
 | --- | --- | --- | --- | --- | --- | --- |

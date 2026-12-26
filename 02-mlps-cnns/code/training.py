@@ -7,7 +7,8 @@ without batch normalization, overfitting with and without dropout, and loss curv
 three learning rates.
 
 Run the demo:    uv run python 02-mlps-cnns/code/training.py
-Save figures:    add --save (writes init-activations.png, batchnorm-training.png,
+Save figures:    add --save (writes init-activations.png, normalization-regions.png,
+                 batchnorm-training.png,
                  dropout-overfitting.png and learning-rate-curves.png to 02-mlps-cnns/assets/)
 Run the tests:   uv run pytest 02-mlps-cnns
 """
@@ -198,6 +199,61 @@ def _show_or_save(fig, out: Path | None) -> None:
         plt.close(fig)
     else:
         plt.show()
+
+
+def plot_norm_regions(out: Path | None = None) -> None:
+    """Four activation tensors (samples N x channels C x positions H, W) drawn as boxes, with the
+    values that share one mean and variance shaded, for batch, layer, instance and group norm."""
+    import matplotlib.pyplot as plt
+    from matplotlib.patches import Polygon
+
+    n_samples, n_channels, cell_h = 4, 6, 0.5
+    depth = (1.4, 1.0)  # direction of the H, W axis on the page
+
+    def pt(n, c, d):
+        return (n + d * depth[0], c * cell_h + d * depth[1])
+
+    def cuboid(ax, ox, n0, n1, c0, c1, face, edge, lw, alpha):
+        corners = {
+            "front": [(n0, c0, 0), (n1, c0, 0), (n1, c1, 0), (n0, c1, 0)],
+            "top": [(n0, c1, 0), (n1, c1, 0), (n1, c1, 1), (n0, c1, 1)],
+            "side": [(n1, c0, 0), (n1, c0, 1), (n1, c1, 1), (n1, c1, 0)],
+        }
+        for name in ("side", "top", "front"):
+            xy = [(pt(*q)[0] + ox, pt(*q)[1]) for q in corners[name]]
+            ax.add_patch(
+                Polygon(xy, closed=True, facecolor=face, edgecolor=edge, lw=lw, alpha=alpha)
+            )
+
+    panels = [
+        ("Batch norm", (0, n_samples, 2, 3), "one channel,\nall samples"),
+        ("Layer norm", (1, 2, 0, n_channels), "one sample,\nall channels"),
+        ("Instance norm", (1, 2, 2, 3), "one sample,\none channel"),
+        ("Group norm", (1, 2, 3, n_channels), "one sample,\na group of channels"),
+    ]
+    fig, ax = plt.subplots(figsize=(15, 3.9))
+    for k, (title, (n0, n1, c0, c1), caption) in enumerate(panels):
+        ox = k * 7.2
+        cuboid(ax, ox, 0, n_samples, 0, n_channels, "#f2f2f2", "#888888", 0.8, 1.0)
+        for n in range(1, n_samples):  # grid lines on the front face
+            ax.plot([ox + n, ox + n], [0, n_channels * cell_h], c="#bbbbbb", lw=0.6)
+        for c in range(1, n_channels):
+            ax.plot([ox, ox + n_samples], [c * cell_h, c * cell_h], c="#bbbbbb", lw=0.6)
+        if title == "Group norm":  # boundary between the two groups of channels
+            ax.plot([ox, ox + n_samples], [3 * cell_h, 3 * cell_h], c="#444444", lw=1.6)
+        cuboid(ax, ox, n0, n1, c0, c1, "#7F77DD", "#3C3489", 1.0, 0.85)
+        top = n_channels * cell_h + depth[1]
+        ax.text(ox + 2.6, top + 0.55, title, ha="center", fontsize=13, weight="bold")
+        ax.text(ox + n_samples / 2, -0.35, "N (samples)", ha="center", va="top", fontsize=9)
+        ax.text(ox - 0.25, cell_h, "C", ha="right", va="center", fontsize=10)
+        hx, hy = pt(n_samples, n_channels, 0.5)
+        ax.text(ox + hx + 0.2, hy, "H, W", ha="left", va="center", fontsize=9)
+        ax.text(ox + 2.6, -1.0, caption, ha="center", va="top", fontsize=11)
+    ax.set_xlim(-1, 4 * 7.2 - 0.6)
+    ax.set_ylim(-1.9, n_channels * cell_h + depth[1] + 1.0)
+    ax.set_aspect("equal")
+    ax.axis("off")
+    _show_or_save(fig, out)
 
 
 def plot_init(out: Path | None = None) -> None:
@@ -414,6 +470,7 @@ if __name__ == "__main__":
         )
     save = "--save" in sys.argv
     plot_init(out=ASSETS / "init-activations.png" if save else None)
+    plot_norm_regions(out=ASSETS / "normalization-regions.png" if save else None)
     plot_batchnorm(bn, out=ASSETS / "batchnorm-training.png" if save else None)
     plot_dropout(dr, out=ASSETS / "dropout-overfitting.png" if save else None)
     plot_learning_rates(lr, out=ASSETS / "learning-rate-curves.png" if save else None)
