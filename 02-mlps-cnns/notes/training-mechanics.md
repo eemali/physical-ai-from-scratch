@@ -136,15 +136,19 @@ The table compares the four methods:
 
 ### 3. Regularization
 
-**Dropout.** During training, dropout sets each activation to zero with probability $p$, independently for every sample and every step, and multiplies the surviving activations by $1 / (1 - p)$. At test time it does nothing. The scaling keeps the expected value of every activation unchanged, $(1 - p) \cdot a / (1 - p) = a$, so the next layer sees inputs of the same average size in training and at test time. This version is called inverted dropout, and it is what PyTorch's `nn.Dropout` implements.
+**Dropout.** During training, dropout sets each activation to zero with probability $p$, independently for every sample and every step, and multiplies the surviving activations by $1 / (1 - p)$. At test time it does nothing. To see where the factor comes from, write dropout as a random mask $m_i$ that is 1 with probability $1 - p$ and 0 otherwise, so $\mathbb{E}[m_i] = 1 - p$. Without scaling, a neuron in the next layer would receive $z = \sum_i w_i m_i a_i$, whose average over the masks is:
 
-**Example:** with $p = 0.5$, the activations $[2 \enspace 4 \enspace 6 \enspace 8]^\top$ and a random keep mask $[1 \enspace 0 \enspace 1 \enspace 0]^\top$ become $[4 \enspace 0 \enspace 12 \enspace 0]^\top$. Over many random masks, each value averages back to its original.
+$$
+\mathbb{E}[z] = \sum_i w_i a_i \mathbb{E}[m_i] = (1 - p) \sum_i w_i a_i
+$$
+
+which is $1 - p$ times its input at test time, when every activation is present. Dividing each surviving activation by $1 - p$ cancels this factor, so every activation keeps its expected value, $(1 - p) \cdot a / (1 - p) = a$, and the next layer sees inputs of the same average size in training and at test time. This version is called inverted dropout, and it is what PyTorch's `nn.Dropout` implements.
 
 - **Dropout prevents neurons from relying on each other and acts like an ensemble.**
 
-    A neuron cannot count on any particular other neuron being present, so it must learn features that are useful on their own, which reduces co-adaptation. Each training step uses a different random sub-network, all sharing the same weights, and the full network at test time behaves approximately like the average of these $2^n$ sub-networks. Typical rates are 0.5 in large fully connected layers and 0.1 in transformers. Convolutional layers rarely use dropout, because batch norm and data augmentation already regularize them.
+    A neuron cannot depend on any particular other neuron being present, so it must learn features that are useful on their own, which reduces co-adaptation. Each training step uses a different random sub-network, all sharing the same weights. With $n$ units that dropout can drop, each kept or dropped, there are $2^n$ possible sub-networks, and the full network at test time behaves approximately like their average. Typical rates are 0.5 in large fully connected layers and 0.1 in transformers. Convolutional layers rarely use dropout, because batch norm and data augmentation already regularize them.
 
-**Example:** an MLP with two hidden layers of 1024 units is trained on only 200 digit images, so it can memorize them. Without dropout, the training loss falls toward zero, the test loss reaches its lowest value, 0.172, after 28 epochs and then rises steadily to 0.230 by epoch 400 as the network overfits. With dropout of 0.5, the test loss reaches 0.160 and stays near it, ending at 0.176, and the test accuracy ends at 95.6% instead of 94.7%.
+**Example:** an MLP with two hidden layers of 1024 units is trained on only 200 digit images, so it can memorize them. Without dropout, the training loss falls toward zero, while the test loss reaches its lowest value, 0.172, after 28 epochs and then rises steadily to 0.230 by epoch 400: the network keeps improving on the training data while getting worse on new data, which is overfitting. With dropout of 0.5, memorizing is harder, so the training loss falls more slowly. The best test loss is lower, 0.160 instead of 0.172, it is reached later, at epoch 92 instead of 28, and it barely rises afterwards, ending at 0.176 instead of 0.230. The test accuracy ends at 95.6% instead of 94.7%. The loss shows the overfitting more clearly than the accuracy, because an overfitted network becomes overconfident in its mistakes. Without dropout, the model is good only if training stops near epoch 28; with dropout, the result hardly depends on when training stops.
 
 ![Training and test loss, and test accuracy, of a wide MLP on 200 images with and without dropout](../assets/dropout-overfitting.png)
 
