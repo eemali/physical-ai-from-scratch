@@ -35,10 +35,28 @@ where $n _{\text{in}}$ is the number of inputs to the layer.
 <details markdown="1">
 <summary>Derivation of He and Xavier initialization</summary>
 
-1. With independent, zero-mean weights, $\text{Var}(z^{l}) = n _{\text{in}} \text{Var}(w) \mathbb{E}[(a^{l-1})^2]$.
-2. If $z^{l-1}$ is symmetric around zero, ReLU keeps exactly its positive half, so $\mathbb{E}[(a^{l-1})^2] = \frac{1}{2} \text{Var}(z^{l-1})$.
+1. With independent, zero-mean weights, each term $w_i a_i$ of $z^{l}$ has mean zero:
+
+    $$\mathbb{E}[w_i a_i] = \mathbb{E}[w_i] \mathbb{E}[a_i] = 0 \cdot \mathbb{E}[a_i] = 0$$
+
+    Its variance is therefore the expectation of its square, and $\mathbb{E}[w_i^2] = \text{Var}(w)$ because the weights have mean zero:
+
+    $$\text{Var}(w_i a_i) = \mathbb{E}[w_i^2] \mathbb{E}[a_i^2] = \text{Var}(w) \mathbb{E}[a^2]$$
+
+    Different terms are uncorrelated, because each has its own independent, zero-mean weight:
+
+    $$\text{Cov}(w_i a_i, w_j a_j) = \mathbb{E}[w_i] \mathbb{E}[w_j] \mathbb{E}[a_i a_j] = 0$$
+
+    So the variances of the $n _{\text{in}}$ terms add: $\text{Var}(z^{l}) = n _{\text{in}} \text{Var}(w) \mathbb{E}[(a^{l-1})^2]$.
+
+2. Zero-mean weights make $z^{l-1}$ symmetric around zero, so its positive and negative values contribute equally to $\mathbb{E}[(z^{l-1})^2]$. ReLU keeps only the positive values, and $\mathbb{E}[(z^{l-1})^2] = \text{Var}(z^{l-1})$ because $z^{l-1}$ has mean zero:
+
+    $$\mathbb{E}[(a^{l-1})^2] = \frac{1}{2} \mathbb{E}[(z^{l-1})^2] = \frac{1}{2} \text{Var}(z^{l-1})$$
+
 3. Then $\text{Var}(z^{l}) = \frac{1}{2} n _{\text{in}} \text{Var}(w) \text{Var}(z^{l-1})$, which stays constant when $\text{Var}(w) = 2 / n _{\text{in}}$: He initialization.
+
 4. The backward pass multiplies the gradient by the transposed weights, so the same argument with the number of outputs gives $\text{Var}(w) = 2 / n _{\text{out}}$ for steady gradients. He initialization uses the forward version.
+
 5. For tanh, which is close to the identity near zero, step 2 has no factor of $\frac{1}{2}$, so the variance should be $1 / n _{\text{in}}$ forward and $1 / n _{\text{out}}$ backward. Xavier (Glorot) initialization compromises between the two with $\text{Var}(w) = 2 / (n _{\text{in}} + n _{\text{out}})$.
 
 </details>
