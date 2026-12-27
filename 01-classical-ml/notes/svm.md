@@ -209,11 +209,6 @@ The two common kernels are the polynomial kernel, $k(\mathbf{x}, \mathbf{z}) = (
 
 [`svm.py`](../code/svm.py) implements a linear soft-margin SVM trained by subgradient descent on the hinge loss, with the subgradient written by hand, and a kernel SVM trained in its kernelized form with autograd, both in PyTorch. It contains its own tests.
 
-```bash
-uv run python 01-classical-ml/code/svm.py   # add --save to rewrite the figures
-uv run pytest 01-classical-ml
-```
-
 The subgradient of the soft-margin objective comes only from the samples inside the margin:
 
 ```python

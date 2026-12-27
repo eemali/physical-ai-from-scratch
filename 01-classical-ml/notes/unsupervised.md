@@ -261,11 +261,6 @@ In the M-step, component 1 has $N_1 = 3.755$ effective samples and component 2 h
 
 [`unsupervised.py`](../code/unsupervised.py) implements PCA through the SVD, k-means with k-means++ starts, and EM for Gaussian mixtures with full covariances, all in PyTorch. It contains its own tests.
 
-```bash
-uv run python 01-classical-ml/code/unsupervised.py   # add --save to rewrite the figures
-uv run pytest 01-classical-ml
-```
-
 One EM iteration is an E-step and an M-step:
 
 ```python

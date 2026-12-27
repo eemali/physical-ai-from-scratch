@@ -154,11 +154,6 @@ $$
 
 [`conv.py`](../code/conv.py) implements a 2D convolution with padding, stride and dilation, and max pooling, by hand in PyTorch, together with the formulas for output sizes, parameters, multiply-adds and receptive fields, and runs the MLP and CNN experiment on shifted digits. It contains its own tests.
 
-```bash
-uv run python 02-mlps-cnns/code/conv.py   # add --save to rewrite the figures
-uv run pytest 02-mlps-cnns
-```
-
 The convolution loops over the kernel offsets rather than the output positions. Each offset multiplies a shifted, strided view of the whole input by one slice of the weights:
 
 ```python

@@ -233,11 +233,6 @@ The first error signal comes from the table in section 3, for example $\mathbf{p
 
 [`mlp.py`](../code/mlp.py) implements an MLP with a hand-written forward and backward pass in PyTorch, with ReLU, sigmoid or tanh hidden layers and a softmax cross-entropy output, and trains it on the digits with mini-batch SGD. It contains its own tests.
 
-```bash
-uv run python 02-mlps-cnns/code/mlp.py   # add --save to rewrite the figures
-uv run pytest 02-mlps-cnns
-```
-
 The backward pass is a loop from the last layer to the first, shown here in simplified form. The code stores samples as rows, so the formulas are the transposes of the column form in section 4:
 
 ```python

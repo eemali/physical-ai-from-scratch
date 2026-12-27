@@ -393,11 +393,6 @@ These are defined here because they are built from the same counts, and are cove
 
 [`evaluation.py`](../code/evaluation.py) computes the threshold metrics, the ROC and precision–recall curves with their areas, the Brier score, ECE and Platt scaling in PyTorch, and contains its own tests.
 
-```bash
-uv run python 01-classical-ml/code/evaluation.py   # add --save to rewrite the figures
-uv run pytest 01-classical-ml
-```
-
 The ROC and precision–recall curves come from one sort and two cumulative sums:
 
 ```python

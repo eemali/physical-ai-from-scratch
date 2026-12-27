@@ -148,11 +148,6 @@ The fitted weights and their uncertainty are only trustworthy when the assumptio
 
 [`linear_regression.py`](../code/linear_regression.py) implements both ways to fit in PyTorch, with the gradient written by hand, and contains its own tests.
 
-```bash
-uv run python 01-classical-ml/code/linear_regression.py   # add --save to rewrite the figure
-uv run pytest 01-classical-ml
-```
-
 The core of gradient descent is three lines:
 
 ```python

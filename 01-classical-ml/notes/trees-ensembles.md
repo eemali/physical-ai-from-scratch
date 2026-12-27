@@ -340,11 +340,6 @@ $$
 
 [`trees_ensembles.py`](../code/trees_ensembles.py) implements a decision tree from scratch, with Gini impurity for classification and variance for regression, a random forest built on it, and gradient boosting for regression and for binary classification, all in PyTorch. It contains its own tests.
 
-```bash
-uv run python 01-classical-ml/code/trees_ensembles.py   # add --save to rewrite the figures
-uv run pytest 01-classical-ml
-```
-
 Sorting a feature once gives the class counts of every possible left child, so all thresholds are scored together:
 
 ```python

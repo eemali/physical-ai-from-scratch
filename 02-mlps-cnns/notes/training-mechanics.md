@@ -256,11 +256,6 @@ flowchart TD
 
 [`training.py`](../code/training.py) implements batch normalization, layer normalization, inverted dropout, gradient clipping by norm and label smoothing by hand, checks them against PyTorch, and runs the experiments behind the four figures on the digits. It contains its own tests.
 
-```bash
-uv run python 02-mlps-cnns/code/training.py   # add --save to rewrite the figures
-uv run pytest 02-mlps-cnns
-```
-
 Batch normalization in training mode normalizes with the batch statistics and updates the running averages; in evaluation mode it uses the running averages:
 
 ```python

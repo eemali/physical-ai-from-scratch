@@ -67,7 +67,9 @@ templates/            # starting points for notes and paper summaries
 ## Using the repository
 
 ```bash
-uv sync                    # install Python and the dependencies
-uv run pytest              # run the tests in every code file
-uv run mkdocs serve        # preview the website at http://127.0.0.1:8000
+uv sync                                  # install Python and the dependencies
+uv run pytest                            # run the tests in every code file
+uv run pytest <phase>                    # run the tests of one phase folder
+uv run python <phase>/code/<file>.py     # run a file's demo; add --save to rewrite its figures
+uv run mkdocs serve                      # preview the website at http://127.0.0.1:8000
 ```

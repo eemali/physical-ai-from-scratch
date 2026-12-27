@@ -197,11 +197,6 @@ The loss is the categorical cross-entropy, the negative log-probability of the c
 
 [`logistic_regression.py`](../code/logistic_regression.py) implements the model with L2 regularization and gradient descent in PyTorch, with the gradient written by hand, and contains its own tests.
 
-```bash
-uv run python 01-classical-ml/code/logistic_regression.py   # add --save to rewrite the figure
-uv run pytest 01-classical-ml
-```
-
 The training step, and the two details that keep it numerically safe:
 
 ```python
