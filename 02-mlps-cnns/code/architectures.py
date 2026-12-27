@@ -8,7 +8,8 @@ problem); the deep residual network does not.
 
 Run the demo:    uv run python 02-mlps-cnns/code/architectures.py
 Save figures:    add --save (writes residual-blocks.png, resnet-layout.png,
-                 inverted-residual.png and plain-vs-residual.png to 02-mlps-cnns/assets/)
+                 inverted-residual.png, plain-vs-residual.png, inception.png, dense-block.png,
+                 squeeze-excitation.png and resnext-block.png to 02-mlps-cnns/assets/)
 Run the tests:   uv run pytest 02-mlps-cnns
 """
 
@@ -430,6 +431,187 @@ def plot_inverted_residual(out: Path | None = None) -> None:
     _show_or_save(fig, out)
 
 
+def plot_inception(out: Path | None = None) -> None:
+    """GoogLeNet's Inception module 3a: four parallel branches, concatenated."""
+    import matplotlib.pyplot as plt
+
+    fig, ax = plt.subplots(figsize=(11, 5))
+    _box(ax, 5.5, 8.6, 4.2, 0.8, "Previous layer: 192 × 28 × 28", fc="whitesmoke", ec="gray")
+    branches = [
+        (1.6, ["1×1 conv, 64", None]),
+        (4.2, ["1×1 conv, 96", "3×3 conv, 128"]),
+        (6.8, ["1×1 conv, 16", "5×5 conv, 32"]),
+        (9.4, ["3×3 max pool", "1×1 conv, 32"]),
+    ]
+    for x, (first, second) in branches:
+        _arrow(ax, 5.5, 8.2, x, 7.0)
+        _box(ax, x, 6.6, 2.2, 0.8, first)
+        if second:
+            _arrow(ax, x, 6.2, x, 5.0)
+            _box(ax, x, 4.6, 2.2, 0.8, second)
+        else:
+            ax.plot([x, x], [6.2, 4.2], color="black", lw=1.2)
+        _arrow(ax, x, 4.2, 5.5, 2.8)
+    _box(
+        ax,
+        5.5,
+        2.4,
+        6.4,
+        0.8,
+        "Concatenate: 64 + 128 + 32 + 32 = 256 × 28 × 28",
+        fc="whitesmoke",
+        ec="gray",
+    )
+    ax.text(
+        5.5,
+        1.3,
+        "The first 1×1 convolutions in the middle branches reduce the channels "
+        "before the expensive 3×3 and 5×5 kernels.",
+        ha="center",
+        fontsize=10,
+        color="dimgray",
+    )
+    ax.set_xlim(0, 11)
+    ax.set_ylim(0.9, 9.3)
+    ax.axis("off")
+    _show_or_save(fig, out)
+
+
+def plot_dense_block(out: Path | None = None) -> None:
+    """A dense block with growth rate 32: every layer receives all earlier feature maps."""
+    import matplotlib.pyplot as plt
+
+    fig, ax = plt.subplots(figsize=(12, 4.6))
+    texts = ["input\n64 channels"] + [f"layer {i}\nadds 32" for i in range(1, 5)]
+    texts.append("concatenate\n192 channels")
+    xs = [1.0 + 2.2 * i for i in range(6)]
+    for i, (x, text) in enumerate(zip(xs, texts, strict=True)):
+        grey = i in (0, 5)
+        fc, ec = ("whitesmoke", "gray") if grey else ("lavender", "slateblue")
+        _box(ax, x, 2.0, 1.7, 0.9, text, fc=fc, ec=ec)
+        if i:
+            ax.text(x, 0.9, f"receives {64 + 32 * (i - 1)}", ha="center", fontsize=10)
+    for j in range(6):
+        for i in range(j + 1, 6):
+            ax.annotate(
+                "",
+                xy=(xs[i] - 0.15, 2.45),
+                xytext=(xs[j] + 0.15, 2.45),
+                arrowprops={
+                    "arrowstyle": "->",
+                    "lw": 1.1,
+                    "color": "tab:orange",
+                    "connectionstyle": f"arc3,rad=-{0.2 + 0.04 * (i - j)}",
+                },
+            )
+    ax.text(
+        6.5,
+        5.3,
+        "Each orange arrow carries one output to every later layer; "
+        "the inputs are concatenated (growth rate 32)",
+        ha="center",
+        fontsize=10,
+        color="dimgray",
+    )
+    ax.set_xlim(0, 13.0)
+    ax.set_ylim(0.5, 5.6)
+    ax.axis("off")
+    _show_or_save(fig, out)
+
+
+def plot_squeeze_excitation(out: Path | None = None) -> None:
+    """Squeeze-and-excitation on 256 channels with reduction 16."""
+    import matplotlib.pyplot as plt
+    from matplotlib.patches import Circle
+
+    fig, ax = plt.subplots(figsize=(12, 3.6))
+    steps = [
+        (1.0, "feature maps\n256 × H × W", ("whitesmoke", "gray")),
+        (3.1, "squeeze:\nglobal avg pool\n256", ("lavender", "slateblue")),
+        (5.2, "linear 256 → 16\nReLU", ("lavender", "slateblue")),
+        (7.3, "linear 16 → 256\nsigmoid", ("lavender", "slateblue")),
+    ]
+    for x, text, (fc, ec) in steps:
+        _box(ax, x, 1.8, 1.7, 1.1, text, fc=fc, ec=ec, fontsize=10)
+    for (x0, *_), (x1, *_) in zip(steps, steps[1:], strict=False):
+        _arrow(ax, x0 + 0.85, 1.8, x1 - 0.85, 1.8)
+    ax.add_patch(Circle((9.2, 1.8), 0.25, fc="white", ec="black"))
+    ax.text(9.2, 1.8, "×", ha="center", va="center", fontsize=14)
+    _arrow(ax, 8.15, 1.8, 8.95, 1.8)
+    ax.plot([1.0, 1.0, 9.2], [2.35, 3.1, 3.1], color="tab:orange", lw=2)
+    _arrow(ax, 9.2, 3.1, 9.2, 2.05, color="tab:orange", lw=2)
+    ax.text(
+        5.2,
+        3.3,
+        "every channel is multiplied by its weight between 0 and 1",
+        ha="center",
+        fontsize=10,
+        color="tab:orange",
+    )
+    _arrow(ax, 9.45, 1.8, 10.0, 1.8)
+    _box(
+        ax, 10.9, 1.8, 1.6, 1.1, "reweighted\n256 × H × W", fc="whitesmoke", ec="gray", fontsize=10
+    )
+    ax.text(
+        6.25, 0.85, "excitation: one weight per channel", ha="center", fontsize=10, color="dimgray"
+    )
+    ax.set_xlim(0, 11.9)
+    ax.set_ylim(0.5, 3.7)
+    ax.axis("off")
+    _show_or_save(fig, out)
+
+
+def plot_resnext_block(out: Path | None = None) -> None:
+    """ResNeXt-50 (32 × 4d) block: the 3 × 3 convolution split into 32 groups of 4 channels."""
+    import matplotlib.pyplot as plt
+    from matplotlib.patches import Circle
+
+    fig, ax = plt.subplots(figsize=(10, 5.6))
+    x = 4.0
+    ax.text(x, 9.4, "x: 256 channels", ha="center", fontsize=11)
+    _arrow(ax, x, 9.15, x, 8.6)
+    _box(ax, x, 8.2, 3.0, 0.8, "1×1 conv, 256 → 128")
+    for gx in [2.9, 3.5, 4.1]:
+        _arrow(ax, x, 7.8, gx, 6.9)
+        _box(ax, gx, 6.5, 0.5, 0.8, "4", fontsize=10)
+        _arrow(ax, gx, 6.1, x, 5.0)
+    ax.text(4.75, 6.5, "…", ha="center", va="center", fontsize=16)
+    _arrow(ax, x, 7.8, 5.3, 6.9)
+    _box(ax, 5.3, 6.5, 0.5, 0.8, "4", fontsize=10)
+    _arrow(ax, 5.3, 6.1, x, 5.0)
+    ax.text(
+        6.0,
+        6.5,
+        "32 groups: each a 3×3 conv\non its own 4 channels",
+        va="center",
+        fontsize=10,
+        color="dimgray",
+    )
+    _box(ax, x, 4.6, 3.0, 0.8, "1×1 conv, 128 → 256")
+    _arrow(ax, x, 4.2, x, 3.45)
+    ax.add_patch(Circle((x, 3.2), 0.25, fc="white", ec="black"))
+    ax.text(x, 3.2, "+", ha="center", va="center", fontsize=14)
+    _arrow(ax, x, 2.95, x, 2.45)
+    ax.text(x, 2.2, "ReLU → 256 channels", ha="center", fontsize=11)
+    xs = 1.4
+    ax.plot([x, xs, xs], [9.0, 9.0, 3.2], color="tab:orange", lw=2)
+    _arrow(ax, xs, 3.2, x - 0.27, 3.2, color="tab:orange", lw=2)
+    ax.text(
+        xs - 0.15,
+        6.1,
+        "identity",
+        rotation=90,
+        ha="right",
+        va="center",
+        fontsize=10,
+        color="tab:orange",
+    )
+    ax.set_xlim(0.5, 8.5)
+    ax.set_ylim(1.8, 9.8)
+    ax.axis("off")
+    _show_or_save(fig, out)
+
+
 def plot_plain_vs_residual(res, grads, out: Path | None = None) -> None:
     import matplotlib.pyplot as plt
 
@@ -540,3 +722,7 @@ if __name__ == "__main__":
         plot_resnet_layout(ASSETS / "resnet-layout.png")
         plot_inverted_residual(ASSETS / "inverted-residual.png")
         plot_plain_vs_residual(res, grads, ASSETS / "plain-vs-residual.png")
+        plot_inception(ASSETS / "inception.png")
+        plot_dense_block(ASSETS / "dense-block.png")
+        plot_squeeze_excitation(ASSETS / "squeeze-excitation.png")
+        plot_resnext_block(ASSETS / "resnext-block.png")
