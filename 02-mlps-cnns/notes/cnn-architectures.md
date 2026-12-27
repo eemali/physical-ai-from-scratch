@@ -25,7 +25,7 @@ The first successful CNNs established the basic recipe: convolutions with nonlin
 | GoogLeNet | 2014 | 22 | about 7 million | 6.7% | Inception modules, no large fully connected layers |
 | ResNet-152 | 2015 | 152 | 60 million | 3.6% | Residual connections |
 
-The errors are those of the ImageNet challenge entries, some of them ensembles.
+The errors are those of the ImageNet challenge entries, which often averaged the predictions of several models, so a single network's error is higher: for example, 15.3% for AlexNet's entry of 7 networks against about 18% for one.
 
 - **AlexNet showed that a deep CNN trained on a GPU beats hand-designed features by a wide margin.**
 
