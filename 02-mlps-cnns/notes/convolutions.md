@@ -44,6 +44,14 @@ $$
 y_{ij} = b + \sum_{u=0}^{k-1} \sum_{v=0}^{k-1} w_{uv} x_{i+u, j+v}
 $$
 
+Here output $(i, j)$ is labelled by the top-left pixel of its window, as in PyTorch, which also works for even kernel sizes that have no center. For an odd $k$, labelling it by the center pixel instead, with $r = (k - 1)/2$, gives:
+
+$$
+y_{ij} = b + \sum_{u=-r}^{r} \sum_{v=-r}^{r} w_{uv} x_{i+u, j+v}
+$$
+
+which computes the same values; only their labels differ, since the centered output at $(i, j)$ is the top-left output at $(i - r, j - r)$. With "same" padding, described in section 3, the two views agree: each output's window is centered on the input pixel with the same position.
+
 **Example:** the input below is dark on the left and bright on the right, a vertical edge. The kernel has $-1$ in its left column, 0 in the middle and $+1$ on the right, so it responds where the input gets brighter from left to right. At the top-left position, each row of the window contributes $-1 \cdot 0 + 0 \cdot 0 + 1 \cdot 1 = 1$, so the output is 3. Where the window lies entirely on the bright side, the two outer columns cancel and the output is 0. The output map is large exactly where the edge is.
 
 ![A 5 by 5 input with a vertical edge, a 3 by 3 edge kernel and the 3 by 3 output](../assets/conv-example.png)
@@ -108,7 +116,7 @@ Each layer adds $k_l - 1$ positions of its own input, and the strides of the lay
 
 - **Downsampling grows the receptive field quickly.**
 
-    Every stride-2 layer doubles the growth of all the layers after it, so a deep CNN with five stride-2 stages reaches a receptive field covering the whole image. In practice, the pixels near the center of the receptive field have much more influence than those at its edge, so the effective receptive field is smaller than the formula suggests.
+    After a stride-2 layer, neighboring positions are 2 input pixels apart, so every later $3 \times 3$ layer adds twice as many input pixels as before; each further stride-2 layer doubles this again. Ten $3 \times 3$ layers with stride 1 reach 21 pixels, but the same ten layers arranged in five stages, each a stride-2 layer followed by a stride-1 layer, reach 187. A deep CNN with five stride-2 stages, such as ResNet, therefore has a receptive field covering the whole image. Not all of these pixels matter equally: a pixel near the center reaches the output through many more paths through the layers than a pixel at the edge, so its influence is much larger. The effective receptive field, where the influence is substantial, is therefore smaller than the formula suggests.
 
 ### 5. Pooling and other variants
 
@@ -120,7 +128,13 @@ Each layer adds $k_l - 1$ positions of its own input, and the strides of the lay
 
 - **A depthwise separable convolution splits the spatial and the channel mixing.**
 
-    A depthwise convolution applies one $k \times k$ kernel to each channel separately, with $k^2 C_{\text{in}}$ weights, and a $1 \times 1$ convolution then mixes the channels, with $C_{\text{in}} C_{\text{out}}$ weights. Together they cost a fraction $1 / C_{\text{out}} + 1 / k^2$ of a standard convolution. For $3 \times 3$ and 128 channels, this gives 17,536 weights instead of 147,456, about 8.4 times fewer. MobileNet and other networks for phones and robots are built from these blocks. A grouped convolution is the middle ground: it splits the channels into groups and convolves each group separately.
+    A depthwise convolution applies one $k \times k$ kernel to each channel separately, with $k^2 C_{\text{in}}$ weights, and a $1 \times 1$ convolution then mixes the channels, with $C_{\text{in}} C_{\text{out}}$ weights. Dividing their total by the $k^2 C_{\text{in}} C_{\text{out}}$ weights of a standard convolution gives the fraction:
+
+    $$
+    \frac{k^2 C_{\text{in}} + C_{\text{in}} C_{\text{out}}}{k^2 C_{\text{in}} C_{\text{out}}} = \frac{1}{C_{\text{out}}} + \frac{1}{k^2}
+    $$
+
+    The multiply-adds shrink by the same fraction, because both parts are computed at every output position. For $3 \times 3$ and 128 channels, this gives 17,536 weights instead of 147,456, about 8.4 times fewer. MobileNet and other networks for phones and robots are built from these blocks. A grouped convolution is the middle ground: it splits the channels into groups and convolves each group separately.
 
 - **A dilated convolution spreads its kernel out to see more at no extra cost.**
 
@@ -129,6 +143,22 @@ Each layer adds $k_l - 1$ positions of its own input, and the strides of the lay
 - **A transposed convolution increases the spatial size.**
 
     It reverses the shapes of a strided convolution: each input value is multiplied by the kernel and added into the output, with the copies placed $s$ pixels apart. Its output length is $(n - 1) s - 2p + k$, so a $4 \times 4$ kernel with stride 2 and padding 1 doubles the size. It is used in decoders for segmentation and image generation. Where the copies overlap unevenly, it can produce checkerboard patterns, so many networks instead upsample by interpolation and then apply an ordinary convolution.
+
+<details markdown="1">
+<summary>Why the transposed output length is (n − 1) s − 2p + k</summary>
+
+**Without padding:** input value $i$ writes a copy of the kernel starting at output position $i s$, for $i = 0, 1, \dots, n - 1$:
+
+- The first copy starts at position 0.
+- The last copy starts at position $(n - 1) s$ and covers $k$ positions, ending at $(n - 1) s + k - 1$.
+
+The output therefore runs from position 0 to $(n - 1) s + k - 1$, so it has $(n - 1) s + k$ positions. For example, 3 inputs with $s = 2$ and $k = 3$ give copies starting at 0, 2 and 4, and an output of length 7.
+
+**Padding crops instead of adding:** a transposed convolution is defined to reverse the shapes of the ordinary convolution with the same $k$, $s$ and $p$. Solving $n = (m + 2p - k) / s + 1$ for the ordinary convolution's input length gives $m = (n - 1) s - 2p + k$, so padding $p$ removes $p$ values from each end. With $k = 4$, $s = 2$ and $p = 1$, an ordinary convolution maps 32 to 16, and the transposed one maps 16 back to 32.
+
+**Output padding:** because of the floor in the ordinary formula, several input lengths can give the same output; with $k = 3$, $s = 2$ and $p = 1$, both 31 and 32 give 16. The transposed formula returns the smallest, 31, and the argument `output_padding`, between 0 and $s - 1$, adds positions at one end to reach the others. With dilation, $k$ is replaced by $d(k - 1) + 1$, as in the ordinary formula.
+
+</details>
 
 ### 6. Backpropagation through a convolution
 
