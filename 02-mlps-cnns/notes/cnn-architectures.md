@@ -59,7 +59,7 @@ The layers learn only the change $F(\mathbf{x})$, the residual, relative to the 
 
 - **With batch norm, the plain network's problem is badly scaled gradients rather than vanishing ones.**
 
-    Batch norm keeps the activations well scaled, but in a deep plain network the gradients still change size by orders of magnitude from layer to layer. In the experiment below, they grow about 2,600 times from the last convolution back to the first, so the layers learn at very different rates and no single learning rate suits all of them. With residual connections, the gradient sizes stay within a factor of about 10.
+    Batch norm keeps the activations well scaled, but in a deep plain network the gradients still change size by orders of magnitude from layer to layer. In the experiment below, they grow about 2,600 times from the last convolution back to the first, so the layers learn at very different rates and no single learning rate suits all of them. With residual connections, the gradient sizes stay within a factor of about 10. In short: without normalization, deep plain networks suffer from vanishing gradients; with batch norm, from gradients that grow layer by layer. In both cases the cause is a long product of per-layer factors that are not exactly 1, and residual connections fix both by adding the identity to every factor.
 
 **Example:** plain and residual CNNs with 10 and 50 layers, all with batch norm and 16 channels, are trained on the 8 × 8 digits for 30 epochs with the same settings. The 10-layer networks reach a training loss of about 0.014 with or without shortcuts, and 99.3% test accuracy. The 50-layer plain network is worse than the 10-layer one: its training loss ends at 0.79 and its test accuracy at 65.8%. The 50-layer residual network reaches a training loss of 0.033 and 98.2% test accuracy.
 
@@ -80,6 +80,23 @@ The layers learn only the change $F(\mathbf{x})$, the residual, relative to the 
 - **Initializing the last batch norm scale of each block to zero makes every block start as the identity.**
 
     Then $F(\mathbf{x}) = 0$ at the start, so a deep network initially behaves like a shallow one and trains stably from the first step. This "zero-init residual" trick is common when training large ResNets. A later variant, the pre-activation ResNet, moves batch norm and ReLU before each convolution so that the shortcut path contains no operation at all.
+
+<details markdown="1">
+<summary>Why a zero batch norm scale makes a block the identity</summary>
+
+**The branch outputs zero.** A residual block computes $\mathbf{y} = \text{ReLU}(\mathbf{x} + F(\mathbf{x}))$, and the branch $F$ ends with batch norm, $\gamma \hat{\mathbf{z}} + \beta$, where $\hat{\mathbf{z}}$ is the normalized output of the last convolution. The shift $\beta$ starts at 0, so setting $\gamma = 0$ gives:
+
+$$F(\mathbf{x}) = 0 \cdot \hat{\mathbf{z}} + 0 = \mathbf{0}$$
+
+**The block passes its input through.** The block then computes $\mathbf{y} = \text{ReLU}(\mathbf{x})$. Its input is the output of the previous block's ReLU, so it has no negative values, and $\text{ReLU}(\mathbf{x}) = \mathbf{x}$.
+
+**The network starts shallow and well scaled.** With every block starting as the identity, ResNet-50 initially behaves like its stem followed directly by its head, which is easy to train, and each block then learns its change $F(\mathbf{x})$ gradually. The activations also keep their size through all the blocks, whereas with the usual initialization each block adds a branch output of similar size and the variance grows with the number of blocks.
+
+**The branch still learns.** The gradient with respect to the scale is $\partial L / \partial \gamma = \sum_j g_j \hat{z}_j$, where $g_j$ is the gradient of the loss with respect to the batch norm output at value $j$ and the sum runs over all samples and positions of the channel. It is generally not zero, so $\gamma$ moves away from 0 after the first update. The branch's convolution weights receive no gradient at the very first step, because their effect is multiplied by $\gamma = 0$, but they start learning as soon as $\gamma$ is nonzero.
+
+**Where it is used:** Goyal et al. (2017) used it to train ResNet-50 stably with very large batches, and torchvision offers it as `zero_init_residual`. ReZero and SkipInit instead multiply each branch by a learnable scalar that starts at 0, without batch norm, and transformers often zero-initialize or downscale the last layer of each residual branch for the same reason.
+
+</details>
 
 ### 3. The standard layout
 
