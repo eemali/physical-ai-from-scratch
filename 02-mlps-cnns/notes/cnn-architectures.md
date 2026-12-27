@@ -118,17 +118,25 @@ The outputs of the stages are what later networks use as features: a detector or
 
     An Inception module applies $1 \times 1$, $3 \times 3$ and $5 \times 5$ convolutions and a max pooling to the same input and concatenates their outputs along the channels, so the network can use the scale that fits. $1 \times 1$ convolutions before the larger kernels reduce the channels and keep the cost down.
 
+![GoogLeNet's Inception module 3a: four parallel branches on 192 input channels, concatenated to 256 channels](../assets/inception.png)
+
 - **DenseNet connects each layer to all earlier layers in its block.**
 
     Instead of adding, each layer receives the concatenation of all previous feature maps in the block and adds a few new channels of its own, the growth rate. This reuses features and needs few parameters, but the growing concatenations use a lot of memory.
+
+![A dense block with growth rate 32: every layer receives the outputs of all earlier layers](../assets/dense-block.png)
 
 - **Squeeze-and-excitation reweights the channels.**
 
     The block averages each channel over the image (squeeze), passes the resulting vector through a small two-layer network ending in a sigmoid (excitation), and multiplies each channel by its output weight between 0 and 1. It lets the network emphasize the channels that matter for the current image, a simple form of attention, for a small extra cost.
 
+![Squeeze-and-excitation on 256 channels: global pooling, two linear layers and a sigmoid give one weight per channel](../assets/squeeze-excitation.png)
+
 - **ResNeXt splits a block into many parallel paths with grouped convolutions.**
 
-    The $3 \times 3$ convolution of the bottleneck becomes a grouped convolution, for example with 32 groups. More groups, called cardinality, improved accuracy more than more depth or width at the same cost.
+    The $3 \times 3$ convolution of the bottleneck becomes a grouped convolution, for example with 32 groups. The paper calls the number of groups the cardinality. With the same extra compute, increasing the cardinality improved accuracy more than adding depth (more blocks) or width (more channels per layer).
+
+![A ResNeXt-50 block: the 3 by 3 convolution split into 32 groups of 4 channels, with an identity shortcut](../assets/resnext-block.png)
 
 ### 5. Efficient networks
 
