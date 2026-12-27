@@ -227,7 +227,7 @@ The first error signal comes from the table in section 3, for example $\mathbf{p
 
     If all the weights of a layer start equal, for example at zero, every neuron in that layer computes the same output, receives the same gradient and makes the same update. The neurons stay identical forever, so the layer behaves like a single neuron. Random initialization breaks this symmetry. Biases can start at zero, because the random weights already make the neurons differ.
 
-**In ML:** MLPs appear inside almost every modern network. Transformers contain a two-layer MLP, with GELU or a similar activation, in every block, usually four times wider than the model dimension. Classification heads on top of CNNs are MLPs. In robotics and reinforcement learning, policy and value networks that map a robot's state, such as joint angles and velocities, to actions are often small MLPs, and diffusion policies use MLPs to embed time steps and conditions.
+**In practice:** MLPs appear inside almost every modern network. Transformers contain a two-layer MLP, with GELU or a similar activation, in every block, usually four times wider than the model dimension. Classification heads on top of CNNs are MLPs. In robotics and reinforcement learning, policy and value networks that map a robot's state, such as joint angles and velocities, to actions are often small MLPs, and diffusion policies use MLPs to embed time steps and conditions.
 
 ## Code
 

@@ -250,7 +250,7 @@ flowchart TD
 
     Logging the gradient norm of each layer shows vanishing or exploding gradients early, and NaN values point to an overflow or a division by zero. The fraction of dead ReLUs (see the [MLP](mlp-backprop.md) note) and the spread of the activations show whether the signal survives the layers. Looking at a few training samples after preprocessing, with their labels, catches broken augmentation, wrong normalization and shuffled labels, which no amount of tuning can fix.
 
-**In ML:** in robot learning, vision encoders pretrained with batch norm are often kept in evaluation mode, or their batch norm layers frozen, when a policy is fine-tuned with small batches, because small batches would corrupt the running averages; diffusion policies commonly use group norm instead. Transformer policies use layer norm, random crops and shifts of camera images are a standard augmentation for visuomotor policies, and large vision-language-action models are trained in bf16 with gradient clipping.
+**In practice:** in robot learning, vision encoders pretrained with batch norm are often kept in evaluation mode, or their batch norm layers frozen, when a policy is fine-tuned with small batches, because small batches would corrupt the running averages; diffusion policies commonly use group norm instead. Transformer policies use layer norm, random crops and shifts of camera images are a standard augmentation for visuomotor policies, and large vision-language-action models are trained in bf16 with gradient clipping.
 
 ## Code
 

@@ -182,7 +182,7 @@ The figure draws the example below as a graph. Each edge connects an input to an
 
 **Example:** with $\mathbf{x} = [1 \enspace 2 \enspace 3 \enspace 4]^\top$ and $\mathbf{w} = [1 \enspace {-1}]^\top$, the output is $\mathbf{y} = [-1 \enspace {-1} \enspace {-1}]^\top$. For the incoming gradient $\mathbf{g} = [1 \enspace 0 \enspace 2]^\top$, the weight gradients are $\partial L / \partial w_0 = 1 \cdot 1 + 0 \cdot 2 + 2 \cdot 3 = 7$ and $\partial L / \partial w_1 = 1 \cdot 2 + 0 \cdot 3 + 2 \cdot 4 = 10$, and the input gradient is $[1 \enspace {-1} \enspace 2 \enspace {-2}]^\top$.
 
-**In ML:** CNNs such as ResNet are the backbones of the detection and segmentation networks in the following notes. In robotics, visuomotor policies such as ACT and Diffusion Policy encode camera images with a ResNet-18, and Diffusion Policy also uses one-dimensional convolutions over time in the network that generates action sequences. Even vision transformers start with a convolution: their patch embedding is a convolution whose kernel size and stride both equal the patch size.
+**In practice:** CNNs such as ResNet are the backbones of the detection and segmentation networks in the following notes. In robotics, visuomotor policies such as ACT and Diffusion Policy encode camera images with a ResNet-18, and Diffusion Policy also uses one-dimensional convolutions over time in the network that generates action sequences. Even vision transformers start with a convolution: their patch embedding is a convolution whose kernel size and stride both equal the patch size.
 
 ## Code
 
