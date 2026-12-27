@@ -168,6 +168,10 @@ $$
 \frac{\partial L}{\partial w_u} = \sum_i g_i x_{i+u}, \qquad \frac{\partial L}{\partial x_j} = \sum_u g_{j-u} w_u, \qquad \frac{\partial L}{\partial b} = \sum_i g_i
 $$
 
+The figure draws the example below as a graph. Each edge connects an input to an output through one weight; by the chain rule, it contributes $g_i x_j$ to that weight's gradient and $g_i w_u$ to that input's gradient. So a weight's gradient sums over all edges of its color, and an input's gradient sums over all edges that leave it.
+
+![A 1D convolution as a graph: each output connects to two inputs, through the weights w0 and w1](../assets/conv-gradient.png)
+
 - **The weight gradient correlates the input with the output gradient.**
 
     Because the kernel is shared, its gradient sums the contributions of every position where it was used. This is again a convolution, of the input with the output gradient.
@@ -239,7 +243,7 @@ The tests check that the hand-written convolution and max pooling match `F.conv2
 **It is the region of the input that one output depends on; it grows with every layer, and faster after downsampling.**
 
 - Each layer adds $d (k - 1)$ times the product of the strides of the layers below it; three $3 \times 3$ layers with stride 1 give 7.
-- Enlarge it with more layers, larger kernels, strided convolutions or pooling, or dilated convolutions, which keep the resolution.
+- Enlarge it with more layers or larger kernels, which add weights and compute; with strided convolutions or pooling, which reduce the resolution; or with dilated convolutions, which keep the resolution and add no weights.
 - The effective receptive field is smaller than the theoretical one, because the pixels near its center have the most influence.
 
 </details>
@@ -262,7 +266,7 @@ The tests check that the hand-written convolution and max pooling match `F.conv2
 
 - It has $C_{\text{in}} C_{\text{out}}$ weights and does not look at neighboring pixels.
 - It changes the number of channels cheaply, for example in ResNet's bottleneck blocks, which shrink the channels before a $3 \times 3$ convolution and expand them afterwards.
-- It is also the channel-mixing half of a depthwise separable convolution.
+- It is the second half of a depthwise separable convolution: the depthwise convolution filters each channel on its own, and the $1 \times 1$ convolution then combines the channels.
 
 </details>
 
