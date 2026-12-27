@@ -107,6 +107,43 @@ Step 3 matters because a standardized feature with mean 0 and variance 1 may not
 
     The batch statistics are noisy estimates, so very small batches, such as 2 to 8 samples in detection or segmentation, give poor normalization. The noise also acts as a mild regularizer. And the difference between the batch statistics in training and the running averages in evaluation is a frequent source of bugs: forgetting `model.eval()` at test time, or fine-tuning with tiny batches that corrupt the running averages.
 
+<details markdown="1">
+<summary>Backward pass of batch norm</summary>
+
+For one feature over a batch of $m$ values $x_1, \dots, x_m$, batch norm computes the following, with $\epsilon$ left out because it does not change the steps:
+
+$$\mu = \frac{1}{m} \sum_{k=1}^{m} x_k, \qquad \sigma^2 = \frac{1}{m} \sum_{k=1}^{m} (x_k - \mu)^2, \qquad \hat{x}_j = \frac{x_j - \mu}{\sigma}, \qquad y_j = \gamma \hat{x}_j + \beta$$
+
+The incoming gradient is $g_j = \partial L / \partial y_j$, and the goal is $\partial L / \partial x_i$.
+
+**Step 1, through the scale and shift:** $\partial L / \partial \hat{x}_j = \gamma g_j$.
+
+**Step 2, every input affects every normalized value:** changing $x_i$ changes $\hat{x}_i$ directly, and also $\mu$ and $\sigma$, which appear in every $\hat{x}_j$, so the chain rule sums over all $j$:
+
+$$\frac{\partial L}{\partial x_i} = \sum_{j=1}^{m} \frac{\partial L}{\partial \hat{x}_j} \frac{\partial \hat{x}_j}{\partial x_i} = \gamma \sum_j g_j \frac{\partial \hat{x}_j}{\partial x_i}$$
+
+**Step 3, the derivatives of the statistics:** the mean gives $\partial \mu / \partial x_i = 1/m$. For the variance, the term $k = i$ contributes through $x_i$ itself, and every term contributes through $\mu$; the second part vanishes because the deviations from the mean sum to zero:
+
+$$\frac{\partial \sigma^2}{\partial x_i} = \frac{2}{m} (x_i - \mu) - \frac{2}{m} \sum_k (x_k - \mu) \cdot \frac{1}{m} = \frac{2}{m} (x_i - \mu)$$
+
+Then, since $\partial \sigma / \partial \sigma^2 = 1 / (2\sigma)$:
+
+$$\frac{\partial \sigma}{\partial x_i} = \frac{1}{2\sigma} \cdot \frac{2}{m} (x_i - \mu) = \frac{\hat{x}_i}{m}$$
+
+**Step 4, the derivative of each normalized value:** the quotient rule on $\hat{x} _j = (x_j - \mu) / \sigma$, with $\delta _{ij}$ equal to 1 if $i = j$ and 0 otherwise, gives three routes from $x_i$ to $\hat{x}_j$: directly, through the mean and through the spread:
+
+$$\frac{\partial \hat{x}_j}{\partial x_i} = \frac{1}{\sigma} \Big( \delta_{ij} - \frac{\partial \mu}{\partial x_i} \Big) - \frac{x_j - \mu}{\sigma^2} \frac{\partial \sigma}{\partial x_i} = \frac{1}{\sigma} \Big( \delta_{ij} - \frac{1}{m} - \frac{\hat{x}_j \hat{x}_i}{m} \Big)$$
+
+**Step 5, put together:** inserting Step 4 into Step 2 and summing each term over $j$, where the $\delta_{ij}$ keeps only the term $j = i$:
+
+$$\frac{\partial L}{\partial x_i} = \frac{\gamma}{\sigma} \sum_j g_j \Big( \delta_{ij} - \frac{1}{m} - \frac{\hat{x}_i \hat{x}_j}{m} \Big) = \frac{\gamma}{\sigma} \Big( g_i - \frac{1}{m} \sum_j g_j - \hat{x}_i \frac{1}{m} \sum_j g_j \hat{x}_j \Big)$$
+
+**Example:** with $m = 4$, $\gamma = 1$, $\mathbf{x} = [0 \enspace 0 \enspace 2 \enspace 2]^\top$ and $\mathbf{g} = [1 \enspace 0 \enspace 0 \enspace 0]^\top$, the statistics are $\mu = 1$ and $\sigma = 1$, so $\hat{\mathbf{x}} = [-1 \enspace {-1} \enspace 1 \enspace 1]^\top$. The two averages in the bracket are $\frac{1}{m} \sum_j g_j = 0.25$ and $\frac{1}{m} \sum_j g_j \hat{x}_j = -0.25$, so the bracket for each $i$ is $g_i - 0.25 + 0.25 \hat{x}_i$, and the gradient is $[0.5 \enspace {-0.5} \enspace 0 \enspace 0]^\top$. For $\mathbf{x} = [0 \enspace 0 \enspace 20 \enspace 20]^\top$, $\hat{\mathbf{x}}$ and the bracket are unchanged but $\sigma = 10$, so the gradient becomes $[0.05 \enspace {-0.05} \enspace 0 \enspace 0]^\top$, 10 times smaller.
+
+Two things follow. The factor $1 / \sigma$ makes the gradient inversely proportional to the spread of the inputs, so the size of the backward pass is set by the forward statistics, not by the scale of the weights. And the bracket sums to zero and is orthogonal to $\hat{\mathbf{x}}$: the gradient cannot shift all the inputs together or scale them all, the two changes that batch norm would undo anyway.
+
+</details>
+
 **Layer normalization.** Layer normalization (layer norm) applies the same three steps, but over the features of each sample instead of over the batch. For one sample with features $x_1, \dots, x_d$:
 
 1. Compute the mean and the variance over its features, two numbers per sample: $\mu = \frac{1}{d} \sum_{j=1}^{d} x_j$ and $\sigma^2 = \frac{1}{d} \sum_{j=1}^{d} (x_j - \mu)^2$.
