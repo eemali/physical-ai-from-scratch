@@ -164,6 +164,34 @@ which is $1 - p$ times its input at test time, when every activation is present.
 
     Instead of the one-hot target, the loss uses $(1 - \epsilon)$ on the true class plus $\epsilon / K$ spread over all $K$ classes. With $K = 10$ and $\epsilon = 0.1$, the target is 0.91 for the true class and 0.01 for each other class. A one-hot target can only be matched by pushing the true logit toward infinity; the smoothed target is reached with finite logits, which tends to improve calibration (see the [evaluation](../../01-classical-ml/notes/evaluation.md) note) and generalization.
 
+<details markdown="1">
+<summary>Why label smoothing hurts knowledge distillation</summary>
+
+**A one-hot loss sees only the true class, so it leaves the wrong classes free to keep their ranking.**
+
+With $t_y = 1$ and $t_k = 0$ for every other class, the cross-entropy $-\sum_k t_k \log p_k$ keeps only the true-class term:
+
+$$L = -\log p_y = -z_y + \log \sum_j e^{z_j}$$
+
+The wrong-class logits enter only through the sum $\sum_{j \ne y} e^{z_j}$, so every split of that sum among the wrong classes gives the same loss. The ranking among them is left to the features: a dog image shares fur, ears and legs with a cat, so the cat logit stays above the truck logit. The gradient for a wrong class $j$ is $p_j$, which fades as $p_j$ gets small, so training never forces the wrong classes to equal values.
+
+**A smoothed loss gives each wrong class its own target, and it prefers them equal.**
+
+The gradient for a wrong class becomes $p_j - \epsilon / K$: a class above $\epsilon / K$ is pushed down, and a class below it is pushed up. Equivalently, the loss contains the term $-\frac{\epsilon}{K} \sum_{j \ne y} \log p_j$, which for a fixed total of the wrong-class probabilities is smallest when they are all equal.
+
+**Example:** with $K = 10$ and $\epsilon = 0.1$, each wrong class has the smoothed target 0.01. For a dog image with $p_{\text{dog}} = 0.9$, compare two ways of splitting 0.0801 between cat and truck:
+
+| Split | One-hot loss | Smoothed loss, cat and truck terms |
+| --- | --- | --- |
+| Unequal: cat 0.08, truck 0.0001 | $-\log 0.9 \approx 0.105$ | $-0.01 (\log 0.08 + \log 0.0001) \approx 0.117$ |
+| Equal: 0.04005 each | $-\log 0.9 \approx 0.105$ | $-0.01 \cdot 2 \log 0.04005 \approx 0.064$ |
+
+The one-hot loss is the same for both splits, while the smoothed loss is lower for the equal split, so smoothing pushes the model to erase the ranking.
+
+**Why this matters for distillation:** the student, which is trained to minimize the KL divergence to the teacher's outputs (see the [probability](../../00-math/notes/probability.md) note), learns mainly from the teacher's wrong-class probabilities, softened with a temperature $T > 1$. A teacher trained with label smoothing has made them nearly equal, so its students are worse, even when the teacher's own accuracy is higher (Müller et al., 2019).
+
+</details>
+
 ### 4. Keeping training stable
 
 **Gradient clipping.** A single unusual batch can produce a huge gradient and throw the weights far away. Clipping by norm rescales the whole gradient when its norm $\lVert \mathbf{g} \rVert$ exceeds a threshold $c$:
@@ -369,4 +397,5 @@ The tests check that the hand-written batch norm matches `nn.BatchNorm1d` in tra
 - [He et al., *Delving Deep into Rectifiers*](https://arxiv.org/abs/1502.01852) (2015) and [Glorot and Bengio, *Understanding the difficulty of training deep feedforward neural networks*](https://proceedings.mlr.press/v9/glorot10a.html) (2010): He and Xavier initialization.
 - [Micikevicius et al., *Mixed Precision Training*](https://arxiv.org/abs/1710.03740) (2017): fp16 training with loss scaling.
 - [Szegedy et al., *Rethinking the Inception Architecture for Computer Vision*](https://arxiv.org/abs/1512.00567) (2016): label smoothing.
+- [Müller, Kornblith and Hinton, *When Does Label Smoothing Help?*](https://arxiv.org/abs/1906.02629) (2019): why smoothed teachers distill worse.
 - [Karpathy, *A Recipe for Training Neural Networks*](https://karpathy.github.io/2019/04/25/recipe/) (2019): a practical debugging checklist.
