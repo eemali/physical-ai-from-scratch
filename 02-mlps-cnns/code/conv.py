@@ -6,8 +6,8 @@ experiment trains an MLP and a small CNN on the 8 x 8 digits from scikit-learn a
 on images shifted by 0 to 2 pixels.
 
 Run the demo:    uv run python 02-mlps-cnns/code/conv.py
-Save figures:    add --save (writes conv-example.png, receptive-field.png and
-                 conv-shift.png to 02-mlps-cnns/assets/)
+Save figures:    add --save (writes conv-example.png, receptive-field.png, conv-shift.png
+                 and conv-gradient.png to 02-mlps-cnns/assets/)
 Run the tests:   uv run pytest 02-mlps-cnns
 """
 
@@ -267,6 +267,62 @@ def plot_receptive_field(out: Path | None = None) -> None:
     _show_or_save(fig, out)
 
 
+def plot_gradient(out: Path | None = None) -> None:
+    """The 1D example of section 6 as a graph: every edge is one use of a shared weight."""
+    import matplotlib.patches as patches
+    import matplotlib.pyplot as plt
+
+    x, w, g = [1, 2, 3, 4], [1, -1], [1, 0, 2]
+    y = [w[0] * x[i] + w[1] * x[i + 1] for i in range(3)]
+    colors = {0: ("tab:purple", "-"), 1: ("tab:green", "--")}
+    fig, ax = plt.subplots(figsize=(8, 4.2))
+    top, bottom = 3.0, 0.0
+    for i in range(3):
+        for u in (0, 1):
+            c, ls = colors[u]
+            ax.plot([i + 0.12 * u, i + u], [top - 0.38, bottom + 0.3], color=c, ls=ls, lw=2.2)
+    for i in range(3):
+        ax.add_patch(
+            patches.FancyBboxPatch(
+                (i - 0.4, top - 0.38),
+                0.8,
+                0.76,
+                boxstyle="round,pad=0.02",
+                fc="whitesmoke",
+                ec="gray",
+            )
+        )
+        ax.text(i, top + 0.13, f"$y_{i} = {y[i]}$", ha="center", va="center", fontsize=13)
+        ax.text(
+            i,
+            top - 0.17,
+            f"$g_{i} = {g[i]}$",
+            ha="center",
+            va="center",
+            fontsize=11,
+            color="dimgray",
+        )
+    for j in range(4):
+        ax.add_patch(
+            patches.FancyBboxPatch(
+                (j - 0.4, bottom - 0.3),
+                0.8,
+                0.6,
+                boxstyle="round,pad=0.02",
+                fc="lavender",
+                ec="slateblue",
+            )
+        )
+        ax.text(j, bottom, f"$x_{j} = {x[j]}$", ha="center", va="center", fontsize=13)
+    ax.plot([], [], color="tab:purple", lw=2.2, label="$w_0 = 1$")
+    ax.plot([], [], color="tab:green", ls="--", lw=2.2, label="$w_1 = -1$")
+    ax.legend(loc="upper right", bbox_to_anchor=(1.0, 0.98), fontsize=12, frameon=False)
+    ax.set_xlim(-0.6, 3.9)
+    ax.set_ylim(-0.5, 3.6)
+    ax.axis("off")
+    _show_or_save(fig, out)
+
+
 def plot_shift(res, out: Path | None = None) -> None:
     import matplotlib.pyplot as plt
 
@@ -395,3 +451,4 @@ if __name__ == "__main__":
         plot_example(ASSETS / "conv-example.png")
         plot_receptive_field(ASSETS / "receptive-field.png")
         plot_shift(res, ASSETS / "conv-shift.png")
+        plot_gradient(ASSETS / "conv-gradient.png")
