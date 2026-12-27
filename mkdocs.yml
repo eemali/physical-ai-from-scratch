@@ -93,6 +93,7 @@ nav:
       - Overview: 02-mlps-cnns/README.md
       - MLPs and backpropagation: 02-mlps-cnns/notes/mlp-backprop.md
       - Training mechanics: 02-mlps-cnns/notes/training-mechanics.md
+      - Convolutions: 02-mlps-cnns/notes/convolutions.md
   - Templates:
       - Paper summary: templates/paper-summary.md
       - Concept note: templates/concept-note.md
