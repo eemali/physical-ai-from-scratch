@@ -31,15 +31,33 @@ $$
 
 ![Two 4 by 4 boxes overlapping in a 2 by 2 square: IoU 4 / 28](../assets/iou.png)
 
-**Example:** the boxes $A = [1 \enspace 1 \enspace 5 \enspace 5]^\top$ and $B = [3 \enspace 3 \enspace 7 \enspace 7]^\top$ each have area 16 and share a $2 \times 2$ square, so $\text{IoU} = 4 / (16 + 16 - 4) = 0.143$. A shift of half the box size already brings IoU down to 1/7, which is why a detection usually counts as correct only above an IoU of 0.5.
+**Example:** the boxes $A = [1 \enspace 1 \enspace 5 \enspace 5]^\top$ and $B = [3 \enspace 3 \enspace 7 \enspace 7]^\top$ each have area 16 and share a $2 \times 2$ square, so $\text{IoU} = 4 / (16 + 16 - 4) = 0.143$. Shifting a box by half its size in both directions brings IoU down to 1/7, and in one direction only to 1/3. IoU falls quickly with small misalignments, which is why a detection already counts as correct above an IoU of 0.5.
 
 - **IoU is used in three places: matching predictions to objects in training, removing duplicates with NMS, and deciding correct detections in evaluation.**
 
-    Its weakness is that it is 0 for all non-overlapping boxes, however far apart, so it gives no gradient for them. The generalized IoU (GIoU) subtracts the part of the smallest enclosing box $C$ not covered by the two boxes, which makes it range from $-1$ to 1 and keeps it informative:
+#### Generalized IoU
 
-    $$
-    \text{GIoU}(A, B) = \text{IoU}(A, B) - \frac{|C| - |A \cup B|}{|C|}
-    $$
+To train boxes directly on their overlap, the loss $1 - \text{IoU}$ seems natural: it is 0 for a perfect box. But IoU is 0 for every pair of boxes that do not overlap, however far apart, which causes two problems:
+
+- **No gradient:** if the predicted box doesn't touch the target, the loss doesn't change when the box moves, so its gradient is zero and the box never learns to move toward the target.
+- **No ranking:** a nearly correct but disjoint box and a box on the other side of the image get the same loss.
+
+The generalized IoU (GIoU) fixes both. With $C$ the smallest box enclosing $A$ and $B$, it subtracts the fraction of $C$ that neither box covers:
+
+$$
+\text{GIoU}(A, B) = \text{IoU}(A, B) - \frac{|C| - |A \cup B|}{|C|}
+$$
+
+![Three pairs of boxes with their smallest enclosing box: a close and a far pair that both have IoU 0 but different GIoU, and an overlapping pair](../assets/giou.png)
+
+The two separate pairs both have IoU 0, but GIoU ranks the close pair, at −0.33, above the far pair, at −0.67. So as a loss, $1 - \text{GIoU}$ pulls a predicted box toward its target even before the two overlap.
+
+| Property | GIoU |
+| --- | --- |
+| Range | $-1$ to 1: 1 for identical boxes, approaching $-1$ for small boxes far apart |
+| Equal to IoU | whenever the union fills the enclosing box, for example when one box contains the other |
+| Scale | unchanged when both boxes and their distance are enlarged by the same factor |
+| Successors | DIoU adds the distance between the box centers; CIoU also adds the difference in aspect ratios |
 
 ### 2. Building blocks
 
