@@ -622,7 +622,7 @@ def plot_roi_align(out: Path | None = None) -> None:
     import matplotlib.pyplot as plt
 
     x1, y1, x2, y2 = 6.44, 3.3, 15.31, 9.8  # the proposal in feature-map cells
-    fig, axes = plt.subplots(1, 2, figsize=(12, 5.2))
+    fig, axes = plt.subplots(1, 2, figsize=(12, 6.0))
     for ax, align in zip(axes, (False, True), strict=True):
         for k in range(5, 18):
             ax.plot([k, k], [2, 11], color="lightgray", lw=0.8)
@@ -665,15 +665,17 @@ def plot_roi_align(out: Path | None = None) -> None:
                 "RoI pooling: box and bins rounded to whole cells,\nmax over the cells of each bin",
                 fontsize=11,
             )
-        ax.text(x1, 2.55, f"proposal: x from {x1} to {x2} cells", fontsize=9.5)
-        ax.set_xlim(4.8, 17.2)
-        ax.set_ylim(11.2, 1.6)
+        ax.text(x1, 1.85, f"proposal: x from {x1} to {x2} cells (103 to 245 pixels)", fontsize=9.5)
+        for k in range(5, 18):  # cell coordinates, so the proposal's edges can be read off
+            ax.text(k, 11.45, str(k), ha="center", va="top", fontsize=8.5, color="dimgray")
+        for k in range(2, 12):
+            ax.text(4.75, k, str(k), ha="right", va="center", fontsize=8.5, color="dimgray")
+        ax.set_xlim(4.2, 17.2)
+        ax.set_ylim(12.0, 1.4)
         ax.set_aspect("equal")
         ax.axis("off")
-    fig.text(
-        0.5,
-        0.03,
-        "Gray grid: feature map cells (16 pixels each at stride 16). "
+    fig.supxlabel(
+        "Gray grid: feature map cells, numbered along the edges (16 pixels each at stride 16). "
         "Dashed: the proposal. Shown with 2 × 2 output bins; detectors use 7 × 7.",
         ha="center",
         fontsize=10,
