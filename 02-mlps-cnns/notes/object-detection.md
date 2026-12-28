@@ -128,28 +128,66 @@ Small objects are detected on the fine levels and large ones on the coarse level
 
 ### 3. Two-stage detectors
 
-Two-stage detectors first propose regions that may contain an object, then classify each region and refine its box.
+Two-stage detectors split detection into two questions:
 
-| Model | Year | Region proposals | Features per region | Speed |
+| Stage | Question | Output |
+| --- | --- | --- |
+| 1. Region proposals | Where might there be an object, of any class? | About 300 to 2,000 candidate boxes per image, cheap and approximate |
+| 2. Per-region head | What is in each candidate, and where exactly is it? | A class and a refined box for each candidate |
+
+The first stage only has to find everything that looks like an object, so it can be fast and generous. The second stage looks at each candidate individually, at a fixed resolution, so it can be accurate.
+
+**How the design evolved:**
+
+| Model | Year | What changed | Problem it solved | Remaining bottleneck |
 | --- | --- | --- | --- | --- |
-| R-CNN | 2014 | Selective search, about 2,000 per image | A full CNN run on each cropped region | Tens of seconds per image |
-| Fast R-CNN | 2015 | Selective search | Cropped from one shared feature map with RoI pooling | Bottleneck is now the proposals |
-| Faster R-CNN | 2015 | A region proposal network on the shared features | Same | About 5 images per second |
-| Mask R-CNN | 2017 | Same | RoIAlign, plus a mask branch | Adds instance segmentation |
+| R-CNN | 2014 | About 2,000 proposals from selective search, a classical algorithm that groups similar pixels; each region is cropped from the image, resized and passed through a CNN | Used deep features for detection for the first time | 2,000 CNN runs per image: about 47 seconds per image |
+| Fast R-CNN | 2015 | The CNN runs once on the whole image; each proposal's features are cropped from this shared feature map with RoI pooling; one network outputs classes and boxes | Removed the repeated CNN runs | Selective search, about 2 seconds per image on a CPU |
+| Faster R-CNN | 2015 | A region proposal network (RPN) on the shared feature map replaces selective search | Made the proposals part of the network, nearly free | The per-region head, run on every proposal |
+| Mask R-CNN | 2017 | RoIAlign instead of RoI pooling, and a mask branch | Aligned crops; adds instance segmentation | |
 
-![Two-stage and one-stage detector pipelines](../assets/detector-pipelines.png)
+**Faster R-CNN step by step**, for an $800 \times 800$ image and a ResNet backbone with a single feature map at stride 16:
 
-- **The region proposal network (RPN) makes proposals part of the network.**
+![The Faster R-CNN pipeline with the tensor shape at each step](../assets/faster-rcnn.png)
 
-    A small head on the shared feature map scores 9 anchors at every position as object or background and refines them. Anchors with IoU above 0.7 with an object are positives and those below 0.3 negatives. After NMS, the best few hundred to two thousand become the proposals for the second stage.
+| Step | What happens | Shape |
+| --- | --- | --- |
+| 1. Backbone | The CNN computes one feature map for the whole image | $1024 \times 50 \times 50$ |
+| 2. RPN | A $3 \times 3$ convolution followed by two $1 \times 1$ convolutions predicts, at each of the $50 \times 50$ positions and for each of 9 anchors, an objectness score and 4 box offsets | $50 \cdot 50 \cdot 9 = 22{,}500$ anchors, each with a score and a refined box |
+| 3. Proposals | The refined anchors are sorted by objectness; NMS with IoU 0.7 removes duplicates; the best ones are kept | About 300 to 2,000 proposals |
+| 4. RoIAlign | Each proposal's region of the feature map is resampled to a fixed grid | $1024 \times 7 \times 7$ per proposal |
+| 5. Box head | For each proposal, a few layers output a softmax over $K$ classes plus background, and 4 box offsets for each class, relative to the proposal | $K + 1$ scores and $4K$ offsets per proposal |
+| 6. Post-processing | Per-class NMS with IoU 0.5, keeping the best 100 boxes | Final detections |
+
+Each box is refined twice: the RPN adjusts an anchor into a proposal, and the box head adjusts the proposal into the final box, with the same offset encoding both times.
+
+**Training.** Both stages are trained together, with four losses added up:
+
+| | RPN | Second stage |
+| --- | --- | --- |
+| Examples per image | 256 anchors, up to half of them positive | 512 proposals, up to a quarter of them positive |
+| Positive | IoU above 0.7 with an object, or the best anchor for an object | IoU of at least 0.5 with an object |
+| Negative | IoU below 0.3 | IoU below 0.5 |
+| Classification loss | object or background | $K$ classes or background, softmax cross-entropy |
+| Box loss | smooth L1 on the offsets from the anchor, positives only | smooth L1 on the offsets from the proposal, for the true class, positives only |
+
+Sampling a fixed share of positives is how two-stage detectors handle the imbalance between objects and background; one-stage detectors use the focal loss instead (section 4).
 
 - **RoIAlign crops features without rounding.**
 
-    To classify a proposal, its region of the feature map is resampled to a fixed grid, such as $7 \times 7$. RoI pooling rounds the region's coordinates to whole feature cells, which shifts the features by up to half a cell, many pixels in the image at stride 16. RoIAlign samples the feature map at the exact positions with bilinear interpolation, which matters most for small objects and for masks.
+    ![RoI pooling rounds the proposal and its bins to whole feature cells; RoIAlign keeps exact bins and samples 4 points in each](../assets/roi-align.png)
+
+    **Example:** a proposal from $x = 103$ to $x = 245$ pixels covers feature positions 6.44 to 15.31 at stride 16. RoI pooling rounds these to 6 and 15, shifting the region by 0.44 cells, about 7 pixels, and rounds again when it splits the region into 7 bins of 1.27 cells. RoIAlign keeps 6.44 to 15.31, splits it into 7 bins of exactly 1.27 cells, samples each bin at 4 points with bilinear interpolation, and averages them. The rounding errors matter most for small objects and for pixel-accurate masks.
+
+- **Two stages are accurate but slower.**
+
+    The second stage sees every candidate at the same resolution, refines each box a second time, and trains on balanced samples, which gives precise boxes. But it runs once per proposal, hundreds of times per image, so Faster R-CNN reaches about 5 images per second, against 45 for the first YOLO.
 
 ### 4. One-stage detectors
 
 One-stage detectors skip the proposals and predict classes and boxes directly at every position of the feature maps. They are simpler and faster, and since RetinaNet they are as accurate as two-stage detectors.
+
+![Two-stage and one-stage detector pipelines](../assets/detector-pipelines.png)
 
 | Model | Year | Key idea |
 | --- | --- | --- |
