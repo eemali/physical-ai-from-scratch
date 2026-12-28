@@ -189,13 +189,24 @@ One-stage detectors skip the proposals and predict classes and boxes directly at
 
 ![Two-stage and one-stage detector pipelines](../assets/detector-pipelines.png)
 
-| Model | Year | Key idea |
+| Model | Year | What it predicts | Problem it solved | Remaining weakness |
+| --- | --- | --- | --- | --- |
+| YOLO | 2016 | A $7 \times 7$ grid on the image; each cell predicts 2 boxes with confidences and one set of class probabilities | Detection in a single pass, at 45 images per second | Coarse grid: small objects and objects close together are missed |
+| SSD | 2016 | A score per class and box offsets for anchors on six feature maps of decreasing resolution | Objects of different sizes, each on a suitable resolution, at 59 images per second | The high-resolution maps come from early layers with weak features, so small objects remain hard |
+| RetinaNet | 2017 | A score per class and box offsets for 9 anchors at every position of an FPN | Matched two-stage accuracy, with the FPN for small objects and the focal loss for the imbalance | Anchor sizes and thresholds must be tuned; slower than YOLO |
+| FCOS, CenterNet | 2019 | Anchor-free: at every position, the distances to the four box sides (FCOS), or object centers as heatmap peaks with the box size (CenterNet) | Removed the anchors and their settings; CenterNet also needs no NMS | Assigning objects to positions still needs rules |
+| YOLOv2 to YOLOv8 | 2017 to 2023 | Anchors from v2, three pyramid levels from v3, anchor-free heads from v8 | Real-time detection with accuracy close to the best detectors | |
+
+**RetinaNet step by step**, for an $800 \times 800$ image and $K$ classes:
+
+| Step | What happens | Shape |
 | --- | --- | --- |
-| YOLO | 2016 | A grid on the image; each cell predicts boxes and classes in one pass, at 45 images per second |
-| SSD | 2016 | Anchors on several feature maps of different resolutions |
-| RetinaNet | 2017 | FPN and the focal loss, matching two-stage accuracy |
-| FCOS, CenterNet | 2019 | Anchor-free: predict distances to the box sides, or box centers as heatmap peaks |
-| Later YOLO versions | 2018 onward | Multi-scale heads, stronger training, anchor-free heads from YOLOv8 |
+| 1. Backbone + FPN | ResNet-50 computes C3 to C5; the FPN turns them into P3 to P5, and two stride-2 convolutions add P6 and P7 for large objects | P3: $256 \times 100 \times 100$ down to P7: $256 \times 7 \times 7$ |
+| 2. Dense head | On every level, with the same weights: a class subnetwork and a box subnetwork, each four $3 \times 3$ convolutions | per position: $9K$ class scores (sigmoid) and $9 \cdot 4$ box offsets |
+| 3. Candidates | All anchors with a class score above 0.05, at most 1,000 per level | about 120,000 anchors in total, most of them background |
+| 4. Post-processing | The candidates of all levels are merged; per-class NMS with IoU 0.5 keeps the best 100 boxes | final detections |
+
+Unlike Faster R-CNN, there are no proposals and no crops: every anchor is classified directly, once, by the same convolutional head.
 
 **The focal loss.** A one-stage detector evaluates around 100,000 anchors or positions per image, and almost all of them are easy background. With cross-entropy, their many small losses add up and dominate training. The focal loss scales the cross-entropy by $(1 - p_t)^\gamma$, where $p_t$ is the predicted probability of the true class:
 
