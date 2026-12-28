@@ -9,10 +9,10 @@ This phase builds neural networks from the ground up, at the depth that intervie
 | [Convolutions](notes/convolutions.md) | Why convolutions, the operation with several channels, output sizes, parameters and cost, receptive fields, pooling, 1x1, depthwise separable, dilated and transposed convolutions, backpropagation through a convolution | [`conv.py`](code/conv.py) |
 | [CNN architectures](notes/cnn-architectures.md) | LeNet to VGG, residual connections and the degradation problem, basic and bottleneck blocks, the standard CNN layout, Inception, DenseNet, squeeze-and-excitation, MobileNet, EfficientNet, ConvNeXt, choosing a vision encoder | [`architectures.py`](code/architectures.py) |
 | [Object detection](notes/object-detection.md) | Box formats, IoU and GIoU, anchors and box coding, NMS, feature pyramids, two-stage, one-stage and transformer detectors, the focal loss, target assignment, precision, recall, AP and the COCO metrics | [`detection.py`](code/detection.py) |
+| [Segmentation](notes/segmentation.md) | Semantic, instance and panoptic segmentation, FCN, U-Net, upsampling, dilated convolutions and DeepLab's ASPP, cross-entropy and Dice losses, Mask R-CNN's mask branch, Mask2Former, SAM, mIoU, mask AP and panoptic quality | [`segmentation.py`](code/segmentation.py) |
 
 ## Notes still to write
 
 | Note | Covers |
 | --- | --- |
-| Segmentation | Semantic and instance segmentation, encoder–decoder networks, U-Net, Mask R-CNN |
 | Self-supervised vision | Contrastive learning, masked image modelling, learned representations for robotics |

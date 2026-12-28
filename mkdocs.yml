@@ -96,6 +96,7 @@ nav:
       - Convolutions: 02-mlps-cnns/notes/convolutions.md
       - CNN architectures: 02-mlps-cnns/notes/cnn-architectures.md
       - Object detection: 02-mlps-cnns/notes/object-detection.md
+      - Segmentation: 02-mlps-cnns/notes/segmentation.md
   - Templates:
       - Paper summary: templates/paper-summary.md
       - Concept note: templates/concept-note.md
