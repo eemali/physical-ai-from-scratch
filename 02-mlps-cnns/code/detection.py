@@ -7,7 +7,7 @@ distances from the cell center to the four sides of a box (as in FCOS). Its raw 
 are thinned out with NMS and scored with AP.
 
 Run the demo:    uv run python 02-mlps-cnns/code/detection.py
-Save figures:    add --save (writes iou.png, anchors.png, nms.png, fpn.png,
+Save figures:    add --save (writes iou.png, giou.png, anchors.png, nms.png, fpn.png,
                  detector-pipelines.png, focal-loss.png, detr.png and pr-curve.png
                  to 02-mlps-cnns/assets/)
 Run the tests:   uv run pytest 02-mlps-cnns
@@ -341,6 +341,76 @@ def plot_iou(out: Path | None = None) -> None:
     _show_or_save(fig, out)
 
 
+def plot_giou(out: Path | None = None) -> None:
+    """Three box pairs with their smallest enclosing box C: GIoU ranks pairs that IoU cannot."""
+    import matplotlib.patches as patches
+    import matplotlib.pyplot as plt
+
+    cases = [
+        ("Close: gap of 2", [0.0, 0, 2, 2], [4.0, 0, 6, 2]),
+        ("Far: gap of 8", [0.0, 0, 2, 2], [10.0, 0, 12, 2]),
+        ("Overlapping", [0.0, 0, 4, 4], [2.0, 2, 6, 6]),
+    ]
+    fig, axes = plt.subplots(1, 3, figsize=(13, 4.6), gridspec_kw={"width_ratios": [6, 12, 6]})
+    for ax, (name, a, b) in zip(axes, cases, strict=True):
+        ta, tb = torch.tensor([a]), torch.tensor([b])
+        c = [min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3])]
+        ax.add_patch(
+            patches.Rectangle(
+                (c[0], c[1]),
+                c[2] - c[0],
+                c[3] - c[1],
+                fc="gold",
+                alpha=0.25,
+                ec="black",
+                ls="--",
+                lw=1.5,
+            )
+        )
+        for box in (a, b):  # cover the boxes, so only the empty part of C stays yellow
+            ax.add_patch(
+                patches.Rectangle((box[0], box[1]), box[2] - box[0], box[3] - box[1], fc="white")
+            )
+        lo, hi = [max(a[0], b[0]), max(a[1], b[1])], [min(a[2], b[2]), min(a[3], b[3])]
+        if hi[0] > lo[0] and hi[1] > lo[1]:
+            ax.add_patch(
+                patches.Rectangle(
+                    (lo[0], lo[1]), hi[0] - lo[0], hi[1] - lo[1], fc="tab:green", alpha=0.35
+                )
+            )
+        for box, color, label in ((a, "tab:blue", "A"), (b, "tab:orange", "B")):
+            ax.add_patch(
+                patches.Rectangle(
+                    (box[0], box[1]),
+                    box[2] - box[0],
+                    box[3] - box[1],
+                    fill=False,
+                    ec=color,
+                    lw=2.5,
+                )
+            )
+            ax.text(box[0] + 0.15, box[1] + 0.55, label, color=color, fontsize=13, weight="bold")
+        iou, giou = box_iou(ta, tb).item(), generalized_iou(ta, tb).item()
+        ax.set_title(
+            f"{name}\nIoU = {iou:.3f},  GIoU = {giou:.3f}\nloss 1 − GIoU = {1 - giou:.3f}",
+            fontsize=10.5,
+        )
+        ax.set_xlim(-0.5, c[2] + 0.5)
+        ax.set_ylim(c[3] + 0.5, -0.5)
+        ax.set_aspect("equal")
+        ax.axis("off")
+    fig.text(
+        0.5,
+        0.03,
+        "Dashed: the smallest enclosing box C.  Yellow: the part of C that neither box covers, "
+        "which GIoU subtracts as a fraction of C.  Green: the intersection.",
+        ha="center",
+        fontsize=10,
+        color="dimgray",
+    )
+    _show_or_save(fig, out)
+
+
 def plot_anchors(out: Path | None = None) -> None:
     import matplotlib.patches as patches
     import matplotlib.pyplot as plt
@@ -631,6 +701,7 @@ if __name__ == "__main__":
         )
     if "--save" in sys.argv:
         plot_iou(ASSETS / "iou.png")
+        plot_giou(ASSETS / "giou.png")
         plot_anchors(ASSETS / "anchors.png")
         plot_nms(model, test, ASSETS / "nms.png")
         plot_fpn(ASSETS / "fpn.png")
