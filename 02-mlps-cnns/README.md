@@ -8,11 +8,11 @@ This phase builds neural networks from the ground up, at the depth that intervie
 | [Training mechanics](notes/training-mechanics.md) | He and Xavier initialization, batch, layer and group normalization, dropout, data augmentation, early stopping, label smoothing, gradient clipping, mixed precision, debugging a training run | [`training.py`](code/training.py) |
 | [Convolutions](notes/convolutions.md) | Why convolutions, the operation with several channels, output sizes, parameters and cost, receptive fields, pooling, 1x1, depthwise separable, dilated and transposed convolutions, backpropagation through a convolution | [`conv.py`](code/conv.py) |
 | [CNN architectures](notes/cnn-architectures.md) | LeNet to VGG, residual connections and the degradation problem, basic and bottleneck blocks, the standard CNN layout, Inception, DenseNet, squeeze-and-excitation, MobileNet, EfficientNet, ConvNeXt, choosing a vision encoder | [`architectures.py`](code/architectures.py) |
+| [Object detection](notes/object-detection.md) | Box formats, IoU and GIoU, anchors and box coding, NMS, feature pyramids, two-stage, one-stage and transformer detectors, the focal loss, target assignment, precision, recall, AP and the COCO metrics | [`detection.py`](code/detection.py) |
 
 ## Notes still to write
 
 | Note | Covers |
 | --- | --- |
-| Object detection | Anchors, two-stage and one-stage detectors, non-maximum suppression, IoU and mAP |
 | Segmentation | Semantic and instance segmentation, encoder–decoder networks, U-Net, Mask R-CNN |
 | Self-supervised vision | Contrastive learning, masked image modelling, learned representations for robotics |
