@@ -98,20 +98,33 @@ $$
 | --- | --- |
 | 1 | Sort the boxes of one class by score |
 | 2 | Keep the highest-scoring box |
-| 3 | Remove every remaining box whose IoU with it is above a threshold, usually 0.5 |
+| 3 | Compare every remaining box with the box just kept, and remove those whose IoU with it is above a threshold, usually 0.5 |
 | 4 | Repeat from step 2 with the boxes that are left |
 
 ![The tiny detector's boxes for one image: 15 boxes before NMS and 2 after](../assets/nms.png)
 
-**Example:** on the test images, the tiny detector produces 63.5 boxes per image with a score above 0.05, for an average of 2.05 objects. NMS reduces this to 7.0 boxes per image, and its mAP at IoU 0.5 rises from 0.70 to 1.00, because the duplicates had counted as false positives.
+**Example:** on the test images, the tiny detector produces 63.5 boxes per image with a score above 0.05, for an average of 2.05 objects. NMS reduces this to 7.0 boxes per image, and its mAP at IoU 0.5 (mean average precision, defined in section 6) rises from 0.70 to 1.00, because the duplicates had counted as false positives.
 
 - **NMS fails in crowded scenes.**
 
     Two people standing close together overlap strongly, so NMS can remove the correct box of one of them as a duplicate of the other. Soft-NMS lowers the scores of overlapping boxes instead of removing them; transformer detectors avoid NMS entirely (section 5).
 
-**Feature pyramid network (FPN).** Objects range from a few pixels to the whole image. Deep feature maps have strong features but low resolution, which loses small objects; early maps have high resolution but weak features. An FPN combines them: a top-down path upsamples the deep features and adds them to the earlier, higher-resolution maps, so every level has both strong features and its own resolution. Small objects are detected on the fine levels and large ones on the coarse levels, by the same shared head.
+**Feature pyramid network (FPN).** Objects range from a few pixels to the whole image, but no single feature map suits all sizes: deep maps have strong features at low resolution, which loses small objects, and early maps have fine resolution but weak features. An FPN gives every resolution strong features by combining two paths, named after picturing the maps as a pyramid with the large maps at the bottom:
 
-![A feature pyramid network: backbone levels C3 to C5, top-down pyramid levels P3 to P5 with lateral connections, and a shared head on each level](../assets/fpn.png)
+| Path | Direction | What it does |
+| --- | --- | --- |
+| Bottom-up | from C3 (stride 8) up to C5 (stride 32) | The backbone's ordinary forward pass: the resolution halves and the features get stronger at each level |
+| Top-down | from P5 down to P3 | Each level is upsampled by 2 and added to the backbone map of the same resolution, which a $1 \times 1$ convolution, the lateral connection, first reduces to 256 channels |
+
+$$
+P_5 = \text{conv}_{1 \times 1}(C_5), \qquad P_4 = \text{conv}_{1 \times 1}(C_4) + \text{up}_2(P_5), \qquad P_3 = \text{conv}_{1 \times 1}(C_3) + \text{up}_2(P_4)
+$$
+
+![A feature pyramid network: backbone levels C3 to C5, top-down pyramid levels P3 to P5 with lateral connections, and one head with the same weights on each level](../assets/fpn.png)
+
+**Example:** for ResNet-50 on a $224 \times 224$ image, C3, C4 and C5 have shapes $512 \times 28 \times 28$, $1024 \times 14 \times 14$ and $2048 \times 7 \times 7$, and P3, P4 and P5 have $256 \times 28 \times 28$, $256 \times 14 \times 14$ and $256 \times 7 \times 7$.
+
+Small objects are detected on the fine levels and large ones on the coarse levels. One head, with the same weights, runs on every level; this works because all levels have 256 channels and similar features.
 
 ### 3. Two-stage detectors
 
@@ -219,7 +232,11 @@ $$
 \text{precision} = \frac{\text{TP}}{\text{detections so far}}, \qquad \text{recall} = \frac{\text{TP}}{\text{objects in the test set}}
 $$
 
-The average precision (AP) is the area under this precision–recall curve, after replacing each precision by the highest precision at that recall or higher. mAP averages AP over the classes.
+The average precision (AP) is the area under this precision–recall curve, after replacing each precision by the highest precision at that recall or higher. The mean average precision (mAP) averages AP over the $K$ classes, so every class counts equally, however many objects it has:
+
+$$
+\text{mAP} = \frac{1}{K} \sum_{k=1}^{K} \text{AP}_k
+$$
 
 **Example:** three detections, ranked as hit, miss, hit, for 2 objects give precisions $1, 1/2, 2/3$ at recalls $1/2, 1/2, 1$. After the replacement, the precision is 1 up to recall 0.5 and 2/3 from there to recall 1, so $\text{AP} = 0.5 \cdot 1 + 0.5 \cdot 2/3 = 0.83$.
 
