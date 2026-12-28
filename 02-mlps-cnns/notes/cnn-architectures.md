@@ -103,7 +103,7 @@ $$F(\mathbf{x}) = 0 \cdot \hat{\mathbf{z}} + 0 = \mathbf{0}$$
 Almost every CNN since ResNet has the same overall layout:
 
 - **Stem:** one or a few layers that quickly reduce the resolution, such as a $7 \times 7$ convolution with stride 2 followed by max pooling with stride 2, which together reduce $224 \times 224$ to $56 \times 56$.
-- **Stages:** groups of blocks at a fixed resolution. Each new stage halves the height and width, usually with a stride-2 convolution in its first block, and doubles the channels, so the cost per stage stays roughly constant.
+- **Stages:** groups of blocks at a fixed resolution. Each new stage halves the height and width, usually with a stride-2 convolution in its first block, and doubles the channels, so the cost of each block stays roughly constant.
 - **Head:** global average pooling, which turns the final feature maps into one vector, followed by a linear classifier.
 
 ![ResNet-50: input, stem, four stages and head, with the tensor shape after each part](../assets/resnet-layout.png)
@@ -158,7 +158,15 @@ $$
 d = \alpha^\phi, \qquad w = \beta^\phi, \qquad r = \gamma^\phi, \qquad \text{with } \alpha \beta^2 \gamma^2 \approx 2
 $$
 
-The cost of a CNN grows with $d \cdot w^2 \cdot r^2$, because doubling the width doubles both the input and the output channels of every convolution, and doubling the resolution quadruples the positions. The constraint therefore makes the cost about double for each step of $\phi$. A small grid search on the base network, EfficientNet-B0, gave $\alpha = 1.2$, $\beta = 1.1$ and $\gamma = 1.15$; larger values of $\phi$ give EfficientNet-B1 to B7. The base network itself is built from inverted residual blocks with squeeze-and-excitation and was found by an automated architecture search.
+A convolution layer costs $H \cdot W \cdot C_{\text{out}} \cdot k^2 C_{\text{in}}$ multiply-adds, so each dimension affects the cost differently:
+
+| Scale by a factor | What changes | Effect on the cost |
+| --- | --- | --- |
+| Depth $d$ | number of layers | $\times d$: every added layer costs the same again |
+| Width $w$ | channels in every layer | $\times w^2$: both $C_{\text{in}}$ and $C_{\text{out}}$ grow |
+| Resolution $r$ | height and width of the image | $\times r^2$: both $H$ and $W$ grow |
+
+The cost therefore grows like $d \cdot w^2 \cdot r^2 = (\alpha \beta^2 \gamma^2)^\phi \approx 2^\phi$, so it about doubles for each step of $\phi$. A small grid search on the base network, EfficientNet-B0, gave $\alpha = 1.2$, $\beta = 1.1$ and $\gamma = 1.15$; larger values of $\phi$ give EfficientNet-B1 to B7. The base network itself is built from inverted residual blocks with squeeze-and-excitation and was found by an automated architecture search.
 
 ### 6. Modern CNNs and the choice of encoder
 
@@ -174,7 +182,7 @@ The cost of a CNN grows with $d \cdot w^2 \cdot r^2$, because doubling the width
 
 [`architectures.py`](../code/architectures.py) implements the basic and bottleneck residual blocks, ResNet-18 and ResNet-50, and MobileNetV2's inverted residual block in PyTorch, runs the plain-versus-residual experiment on the digits, and draws this note's figures. It contains its own tests.
 
-A residual block is a few lines; the shortcut is the identity unless the shape changes:
+A residual block is a few lines (shown slightly simplified); the shortcut is the identity unless the shape changes:
 
 ```python
 class BasicBlock(nn.Module):
@@ -220,9 +228,9 @@ The tests check that the hand-written ResNet-18 and ResNet-50 have exactly the p
 
 **A 1x1 convolution reduces the channels, a 3x3 convolution works on the reduced channels, and a second 1x1 convolution expands them again.**
 
-- On 256 channels, it has 69,632 weights, against 1,179,648 for two $3 \times 3$ convolutions on 256 channels.
+- For a block whose input and output have 256 channels, the bottleneck (a 1x1 convolution to 64 channels, a 3x3 convolution on 64, and a 1x1 convolution back to 256) has $256 \cdot 64 + 9 \cdot 64 \cdot 64 + 64 \cdot 256 = 69{,}632$ weights. A basic block with two 3x3 convolutions on all 256 channels would have $2 \cdot 9 \cdot 256 \cdot 256 = 1{,}179{,}648$, about 17 times more.
 - It lets ResNet-50 and deeper networks use wide features at about the cost of a basic block on a quarter of the channels.
-- The shortcut connects the wide input and output.
+- The shortcut adds the block's 256-channel input to its 256-channel output, the wide ends; MobileNetV2's inverted residual does the opposite and connects the narrow ends.
 
 </details>
 
@@ -231,9 +239,9 @@ The tests check that the hand-written ResNet-18 and ResNet-50 have exactly the p
 
 **The shortcut becomes a 1x1 convolution with the block's stride, a projection shortcut, so that the two tensors can be added.**
 
-- It is used where a stage halves the resolution and doubles the channels.
+- It is used in the first block of each stage, where the resolution halves or the number of channels changes; in ResNet-50 this includes stage 1, which keeps $56 \times 56$ but goes from 64 to 256 channels.
 - Everywhere else the shortcut is the identity, which keeps the direct gradient path free of any operation.
-- The alternatives, padding the extra channels with zeros or projecting every shortcut, work slightly worse or cost more.
+- The ResNet paper compared two alternatives: padding the extra channels with zeros, which works slightly worse (25.03% against 24.52% top-1 error for ResNet-34), and projecting every shortcut, which is marginally better (24.19%) but adds parameters to every block and removes the identity path.
 
 </details>
 
@@ -243,7 +251,7 @@ The tests check that the hand-written ResNet-18 and ResNet-50 have exactly the p
 **A stem reduces the resolution by 4, four stages each halve the resolution and double the channels, and global average pooling and a linear layer form the head.**
 
 - ResNet-50: $3 \times 224 \times 224$ becomes $64 \times 56 \times 56$ after the stem and $2048 \times 7 \times 7$ after the last stage, an overall stride of 32.
-- Doubling the channels when halving the resolution keeps the cost of each stage roughly constant.
+- Doubling the channels when halving the resolution keeps the cost of each block roughly constant: the positions shrink by 4 and $C_{\text{in}} C_{\text{out}}$ grows by 4.
 - Detection and segmentation networks take the feature maps of the later stages as their input.
 
 </details>
