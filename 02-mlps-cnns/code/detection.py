@@ -9,7 +9,7 @@ are thinned out with NMS and scored with AP.
 Run the demo:    uv run python 02-mlps-cnns/code/detection.py
 Save figures:    add --save (writes iou.png, giou.png, anchors.png, nms.png, fpn.png,
                  detector-pipelines.png, faster-rcnn.png, roi-align.png, focal-loss.png,
-                 detr.png and pr-curve.png
+                 detr.png, pr-curve.png and ap-definition.png
                  to 02-mlps-cnns/assets/)
 Run the tests:   uv run pytest 02-mlps-cnns
 """
@@ -734,6 +734,59 @@ def plot_detr(out: Path | None = None) -> None:
     _show_or_save(fig, out)
 
 
+def plot_ap_definition(out: Path | None = None) -> None:
+    """Six ranked detections for four objects: the raw precision-recall points, the curve made
+    non-increasing, and the area under it, which is the AP."""
+    import matplotlib.pyplot as plt
+
+    hits = torch.tensor([1, 1, 0, 1, 0, 1])
+    prec, rec = precision_recall(torch.linspace(0.9, 0.4, 6), hits, 4)
+    ap = average_precision(prec, rec)
+    r = [0.0, *rec.tolist()]
+    p_raw = [1.0, *prec.tolist()]
+    p_int = [max(prec[k:].tolist()) for k in range(len(prec))]  # best precision from here on
+    fig, ax = plt.subplots(figsize=(6.6, 4.6))
+    steps_r, steps_p = [0.0], [p_int[0]]
+    for k in range(len(rec)):
+        steps_r += [rec[k].item(), rec[k].item()]
+        steps_p += [p_int[k], p_int[k + 1] if k + 1 < len(p_int) else 0.0]
+    ax.fill_between(steps_r[:-1], steps_p[:-1], step=None, color="tab:green", alpha=0.18)
+    ax.plot(
+        steps_r[:-1],
+        steps_p[:-1],
+        color="tab:green",
+        lw=2.5,
+        label=f"made non-increasing; area = AP = {ap:.3f}",
+    )
+    ax.plot(
+        r[1:],
+        p_raw[1:],
+        "o--",
+        color="tab:red",
+        lw=1.2,
+        ms=7,
+        label="precision and recall after each detection",
+    )
+    for k, (rk, pk) in enumerate(zip(rec.tolist(), prec.tolist(), strict=True)):
+        mark = "hit" if hits[k] else "miss"
+        ax.annotate(
+            f"{k + 1}: {mark}",
+            (rk, pk),
+            textcoords="offset points",
+            xytext=(8, -14),
+            fontsize=9,
+            color="tab:red",
+        )
+    ax.set_xlabel("recall")
+    ax.set_ylabel("precision")
+    ax.set_xlim(0, 1.05)
+    ax.set_ylim(0, 1.1)
+    ax.set_title("6 ranked detections for 4 objects", fontsize=11)
+    ax.legend(loc="lower left", fontsize=9)
+    ax.grid(alpha=0.3)
+    _show_or_save(fig, out)
+
+
 def plot_pr_curve(model, test, out: Path | None = None) -> None:
     import matplotlib.pyplot as plt
 
@@ -824,8 +877,11 @@ def test_focal_loss():
 
 
 def test_average_precision_worked_example():
-    prec, rec = precision_recall(torch.tensor([0.9, 0.8, 0.7]), torch.tensor([1, 0, 1]), 2)
-    assert math.isclose(average_precision(prec, rec), 0.5 * 1 + 0.5 * (2 / 3), rel_tol=1e-6)
+    hits = torch.tensor([1, 1, 0, 1, 0, 1])  # 6 ranked detections for 4 objects
+    prec, rec = precision_recall(torch.linspace(0.9, 0.4, 6), hits, 4)
+    assert torch.allclose(prec, torch.tensor([1, 1, 2 / 3, 3 / 4, 3 / 5, 4 / 6]))
+    expected = 0.5 * 1 + 0.25 * 0.75 + 0.25 * (4 / 6)
+    assert math.isclose(average_precision(prec, rec), expected, rel_tol=1e-6)
 
 
 def test_tiny_detector_learns_and_nms_removes_duplicates():
@@ -857,3 +913,4 @@ if __name__ == "__main__":
         plot_focal_loss(ASSETS / "focal-loss.png")
         plot_detr(ASSETS / "detr.png")
         plot_pr_curve(model, test, ASSETS / "pr-curve.png")
+        plot_ap_definition(ASSETS / "ap-definition.png")
