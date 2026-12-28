@@ -71,7 +71,26 @@ $$
 t_x = \frac{x - x_a}{w_a}, \qquad t_y = \frac{y - y_a}{h_a}, \qquad t_w = \log \frac{w}{w_a}, \qquad t_h = \log \frac{h}{h_a}
 $$
 
-The center shifts are measured in units of the anchor size, and the logarithm turns size ratios into differences, so that doubling and halving have the same magnitude.
+At test time, the predicted offsets are turned back into a box by inverting the formulas:
+
+$$
+x = x_a + t_x w_a, \qquad y = y_a + t_y h_a, \qquad w = w_a e^{t_w}, \qquad h = h_a e^{t_h}
+$$
+
+**Example:** two anchors that need the same relative correction, a shift right by an eighth of the width and a width 25% larger, get identical targets, although the pixel corrections differ by a factor of 8:
+
+| | Small anchor | Large anchor |
+| --- | --- | --- |
+| Anchor center, size | $(100, 100)$, $32 \times 32$ | $(300, 300)$, $256 \times 256$ |
+| Target center, size | $(104, 100)$, $40 \times 32$ | $(332, 300)$, $320 \times 256$ |
+| Correction in pixels | shift 4, width +8 | shift 32, width +64 |
+| Encoded $(t_x, t_y, t_w, t_h)$ | $(0.125, 0, 0.223, 0)$ | $(0.125, 0, 0.223, 0)$ |
+
+| Why encode relative to the anchor | Reason |
+| --- | --- |
+| One head for all sizes | the same kind of correction gives the same numbers on small and large anchors |
+| A fair loss | an L1 loss on pixels would charge a 10% error on a large box 8 times more than on a small one, so training would neglect small objects |
+| Logarithm for the size | doubling and halving give $+0.69$ and $-0.69$, and decoding with $e^{t}$ always gives a positive size |
 
 **Non-maximum suppression (NMS).** A detector predicts many overlapping boxes for each object, because neighboring cells and anchors all see it. NMS keeps one box per object:
 
