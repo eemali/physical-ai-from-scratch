@@ -1,0 +1,525 @@
+"""Segmentation: the confusion matrix and mIoU, the Dice loss, a small U-Net, pasting a Mask R-CNN
+mask into its box and panoptic quality, written by hand in PyTorch, plus the figures of the note.
+
+Run the demo:    uv run python 02-mlps-cnns/code/segmentation.py
+Save figures:    add --save (writes seg-tasks.png, unet.png, aspp.png, ce-vs-dice.png,
+                 mask-head.png, sam.png and miou.png to 02-mlps-cnns/assets/)
+Run the tests:   uv run pytest 02-mlps-cnns
+"""
+
+import math
+import sys
+from pathlib import Path
+
+import torch
+import torch.nn.functional as F
+from torch import nn
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from architectures import _arrow, _box, _show_or_save  # noqa: E402
+
+ASSETS = Path(__file__).resolve().parent.parent / "assets"
+IGNORE = 255  # label of pixels that count for neither the loss nor the metric
+
+# ---------------------------------------------------------------------------
+# Metrics and losses
+# ---------------------------------------------------------------------------
+
+
+def confusion_matrix(pred, target, n_classes, ignore_index=IGNORE):
+    """cm[i, j] = number of pixels of true class i predicted as class j. Add the matrices of
+    all images first, then compute IoU once: that is the dataset mIoU."""
+    keep = target != ignore_index
+    idx = target[keep] * n_classes + pred[keep]
+    return torch.bincount(idx, minlength=n_classes**2).reshape(n_classes, n_classes)
+
+
+def iou_per_class(cm):
+    tp = cm.diag().float()
+    fp = cm.sum(0) - tp  # predicted as c, but not c
+    fn = cm.sum(1) - tp  # c, but predicted as something else
+    return tp / (tp + fp + fn)  # nan for a class that never appears
+
+
+def mean_iou(cm):
+    return iou_per_class(cm).nanmean().item()
+
+
+def dice_loss(logits, target, eps=1.0):
+    """Soft Dice loss averaged over classes. logits: (N, K, H, W); target: (N, H, W) class ids."""
+    p = logits.softmax(1)
+    g = F.one_hot(target, logits.shape[1]).permute(0, 3, 1, 2).float()
+    inter = (p * g).sum((0, 2, 3))
+    dice = (2 * inter + eps) / (p.sum((0, 2, 3)) + g.sum((0, 2, 3)) + eps)
+    return 1 - dice.mean()
+
+
+def ce_and_dice_example():
+    """A 32x32 image with one 4x4 object. Prediction "miss" gives the object pixels an object
+    probability of 0.01, prediction "found" gives them 0.9; background pixels get 0.01 in both.
+    Returns {name: (mean pixel cross-entropy, Dice loss of the object class)}."""
+    g = torch.zeros(32, 32)
+    g[14:18, 14:18] = 1
+    out = {}
+    for name, p_obj in (("miss", 0.01), ("found", 0.9)):
+        p = torch.full((32, 32), 0.01)
+        p[g == 1] = p_obj
+        ce = -(g * p.log() + (1 - g) * (1 - p).log()).mean().item()
+        dice = 1 - (2 * (p * g).sum() / (p.sum() + g.sum())).item()
+        out[name] = (ce, dice)
+    return out
+
+
+# ---------------------------------------------------------------------------
+# A small U-Net
+# ---------------------------------------------------------------------------
+
+
+def double_conv(c_in, c_out, bn=True):
+    layers = []
+    for c in (c_in, c_out):
+        layers += [nn.Conv2d(c, c_out, 3, padding=1, bias=not bn)]
+        layers += [nn.BatchNorm2d(c_out)] if bn else []
+        layers += [nn.ReLU()]
+    return nn.Sequential(*layers)
+
+
+class UNet(nn.Module):
+    """Encoder halves the size and doubles the channels `depth` times; the decoder upsamples
+    and concatenates the encoder map of the same size (the skip connection)."""
+
+    def __init__(self, in_ch=3, n_classes=2, base=16, depth=3, bn=True, skips=True):
+        super().__init__()
+        ch = [base * 2**i for i in range(depth + 1)]
+        self.skips = skips
+        self.down = nn.ModuleList([double_conv(in_ch, ch[0], bn)])
+        self.down.extend(double_conv(ch[i], ch[i + 1], bn) for i in range(depth))
+        self.up = nn.ModuleList(nn.ConvTranspose2d(ch[i + 1], ch[i], 2, 2) for i in range(depth))
+        self.dec = nn.ModuleList(
+            double_conv(ch[i] * (2 if skips else 1), ch[i], bn) for i in range(depth)
+        )
+        self.head = nn.Conv2d(ch[0], n_classes, 1)  # a 1x1 convolution classifies every pixel
+
+    def forward(self, x):
+        feats = [self.down[0](x)]
+        for block in self.down[1:]:
+            feats.append(block(F.max_pool2d(feats[-1], 2)))
+        x = feats.pop()
+        for i in reversed(range(len(self.up))):
+            x = self.up[i](x)
+            if self.skips:
+                x = torch.cat([feats.pop(), x], 1)  # concatenate, not add
+            x = self.dec[i](x)
+        return self.head(x)
+
+
+def n_params(model):
+    return sum(p.numel() for p in model.parameters())
+
+
+# ---------------------------------------------------------------------------
+# Instance and panoptic segmentation
+# ---------------------------------------------------------------------------
+
+
+def paste_mask(mask, box, height, width, threshold=0.5):
+    """Mask R-CNN's last step: resize a small mask of probabilities (e.g. 28x28) to its box
+    (x1, y1, x2, y2) in pixels, threshold it and place it in an empty image."""
+    x1, y1, x2, y2 = (round(v) for v in box)
+    m = F.interpolate(mask[None, None], (y2 - y1, x2 - x1), mode="bilinear", align_corners=False)
+    out = torch.zeros(height, width, dtype=torch.bool)
+    out[y1:y2, x1:x2] = m[0, 0] > threshold
+    return out
+
+
+def panoptic_quality(pred, gt):
+    """pred, gt: lists of (class, boolean mask) segments of one image. A predicted and a true
+    segment of the same class match when their IoU exceeds 0.5, which makes the match unique.
+    PQ = SQ * RQ = (mean IoU of the matches) * TP / (TP + FP/2 + FN/2)."""
+    ious = []
+    for c, m in gt:
+        for c2, m2 in pred:
+            iou = (m & m2).sum() / (m | m2).sum()
+            if c == c2 and iou > 0.5:
+                ious.append(iou.item())
+    tp = len(ious)
+    fp, fn = len(pred) - tp, len(gt) - tp
+    if tp == 0:
+        return 0.0, 0.0, 0.0
+    sq = sum(ious) / tp
+    rq = tp / (tp + fp / 2 + fn / 2)
+    return sq * rq, sq, rq
+
+
+# ---------------------------------------------------------------------------
+# Figures
+# ---------------------------------------------------------------------------
+
+
+def make_scene(size=96):
+    """Sky above grass (stuff), two discs and a square (things). Returns the semantic map
+    (0 sky, 1 grass, 2 disc, 3 square) and the instance map (0 none, 1..3 objects)."""
+    yy, xx = torch.meshgrid(torch.arange(size), torch.arange(size), indexing="ij")
+    sem = torch.where(yy < 40, 0, 1)
+    inst = torch.zeros(size, size, dtype=torch.long)
+    for k, (cy, cx, r) in enumerate([(52, 22, 13), (60, 50, 11)], start=1):
+        disc = (yy - cy - 0.5) ** 2 + (xx - cx - 0.5) ** 2 <= r**2
+        sem[disc], inst[disc] = 2, k
+    sq = (yy >= 30) & (yy < 58) & (xx >= 66) & (xx < 88)
+    sem[sq], inst[sq] = 3, 3
+    return sem, inst
+
+
+def plot_tasks(out: Path | None = None) -> None:
+    import matplotlib.pyplot as plt
+    from matplotlib.colors import ListedColormap
+
+    sem, inst = make_scene()
+    stuff = ["#cfe8fc", "#cdebc0"]
+    image = ListedColormap([*stuff, "#7a7a7a", "#a0522d"])
+    semantic = ListedColormap([*stuff, "tab:blue", "tab:orange"])
+    instance = ["black", "tab:red", "tab:purple", "tab:green"]
+    pan = torch.where(inst > 0, inst + 1, sem)  # stuff by class, things by instance
+    fig, axes = plt.subplots(1, 4, figsize=(13, 3.8))
+    panels = [
+        ("image", sem, image),
+        ("semantic: a class per pixel", sem, semantic),
+        ("instance: a mask per object", inst, ListedColormap(instance)),
+        ("panoptic: both", pan, ListedColormap([*stuff, *instance[1:]])),
+    ]
+    for ax, (title, m, cmap) in zip(axes, panels, strict=True):
+        ax.imshow(m, cmap=cmap, interpolation="nearest")
+        ax.set_title(title, fontsize=11)
+        ax.axis("off")
+    axes[1].text(48, 92, "both discs: one class", ha="center", fontsize=9)
+    axes[2].text(48, 92, "sky and grass: no masks", ha="center", fontsize=9, color="white")
+    axes[3].text(48, 92, "sky, grass by class; objects by instance", ha="center", fontsize=9)
+    _show_or_save(fig, out)
+
+
+def plot_unet(out: Path | None = None) -> None:
+    import matplotlib.pyplot as plt
+
+    fig, ax = plt.subplots(figsize=(11, 6))
+    enc = [("64 × 256²", 6.0), ("128 × 128²", 4.6), ("256 × 64²", 3.2), ("512 × 32²", 1.8)]
+    for i, (text, y) in enumerate(enc):
+        xl, xr = 1.6 + 1.0 * i, 10.4 - 1.0 * i
+        _box(ax, xl, y, 1.7, 0.6, text, fontsize=9.5)
+        _box(ax, xr, y, 1.7, 0.6, text, fontsize=9.5)
+        _arrow(ax, xl + 0.85, y, xr - 0.85, y, color="tab:green", lw=1.5, linestyle="--")
+        if i == 0:
+            ax.text(
+                6.0,
+                y + 0.12,
+                "skip: copy and concatenate",
+                ha="center",
+                fontsize=9.5,
+                color="tab:green",
+            )
+        nxt = enc[i + 1][1] if i + 1 < len(enc) else 0.6
+        nxl, nxr = (1.6 + 1.0 * (i + 1), 10.4 - 1.0 * (i + 1)) if i + 1 < len(enc) else (6, 6)
+        _arrow(ax, xl, y - 0.3, nxl - (0 if i + 1 < len(enc) else 0.9), nxt + 0.3, color="tab:red")
+        _arrow(ax, nxr + (0 if i + 1 < len(enc) else 0.9), nxt + 0.3, xr, y - 0.3, color="tab:blue")
+    _box(ax, 6.0, 0.6, 1.8, 0.6, "1024 × 16²", fc="mistyrose", ec="tab:red", fontsize=9.5)
+    _box(ax, 1.6, 7.2, 1.7, 0.55, "image 3 × 256²", fc="whitesmoke", ec="gray", fontsize=9.5)
+    _box(ax, 10.4, 7.2, 1.7, 0.55, "K × 256² scores", fc="whitesmoke", ec="gray", fontsize=9.5)
+    _arrow(ax, 1.6, 6.92, 1.6, 6.3)
+    _arrow(ax, 10.4, 6.3, 10.4, 6.92)
+    ax.text(10.6, 6.65, "1×1 conv", fontsize=9)
+    ax.text(
+        1.2,
+        2.2,
+        "encoder:\n2 × (3×3 conv, ReLU),\nthen 2×2 max pool",
+        fontsize=9.5,
+        color="tab:red",
+        ha="right",
+    )
+    ax.text(
+        10.8,
+        2.2,
+        "decoder:\nupsample ×2,\nconcatenate skip,\n2 × (3×3 conv, ReLU)",
+        fontsize=9.5,
+        color="tab:blue",
+    )
+    ax.set_xlim(-1.2, 13.2)
+    ax.set_ylim(0.0, 7.7)
+    ax.axis("off")
+    _show_or_save(fig, out)
+
+
+def plot_aspp(out: Path | None = None) -> None:
+    import matplotlib.pyplot as plt
+
+    fig, ax = plt.subplots(figsize=(11, 4.6))
+    _box(
+        ax,
+        1.2,
+        2.5,
+        2.0,
+        1.0,
+        "backbone\noutput stride 16\n2048 × 32²",
+        fontsize=9.5,
+        fc="whitesmoke",
+        ec="gray",
+    )
+    branches = [
+        "1×1 conv",
+        "3×3 conv, dilation 6",
+        "3×3 conv, dilation 12",
+        "3×3 conv, dilation 18",
+        "image pooling:\nglobal average, 1×1 conv, upsample",
+    ]
+    ys = [4.4, 3.45, 2.5, 1.55, 0.5]
+    for text, y in zip(branches, ys, strict=True):
+        _box(ax, 4.6, y, 3.0, 0.7 if "\n" not in text else 0.85, text, fontsize=9.5)
+        _arrow(ax, 2.2, 2.5, 3.1, y)
+        _arrow(ax, 6.1, y, 7.0, 2.5)
+    _box(ax, 7.6, 2.5, 1.1, 1.0, "concat\n5 × 256", fc="mistyrose", ec="tab:red", fontsize=9.5)
+    _box(ax, 9.3, 2.5, 1.4, 1.0, "1×1 conv,\nthen\nclassifier", fontsize=9.5)
+    _box(ax, 11.0, 2.5, 1.3, 1.0, "upsample\n×16", fc="whitesmoke", ec="gray", fontsize=9.5)
+    _arrow(ax, 8.15, 2.5, 8.6, 2.5)
+    _arrow(ax, 10.0, 2.5, 10.35, 2.5)
+    ax.text(
+        4.6, 5.15, "the same map seen at several scales", ha="center", fontsize=10.5, weight="bold"
+    )
+    ax.set_xlim(0, 11.8)
+    ax.set_ylim(0, 5.5)
+    ax.axis("off")
+    _show_or_save(fig, out)
+
+
+def plot_ce_vs_dice(out: Path | None = None) -> None:
+    import matplotlib.pyplot as plt
+
+    ex = ce_and_dice_example()
+    g = torch.zeros(32, 32)
+    g[14:18, 14:18] = 1
+    fig, axes = plt.subplots(1, 3, figsize=(12, 3.8), gridspec_kw={"width_ratios": [1, 1, 1.4]})
+    for ax, (name, p_obj) in zip(axes[:2], (("miss", 0.01), ("found", 0.9)), strict=True):
+        p = torch.full((32, 32), 0.01)
+        p[g == 1] = p_obj
+        ax.imshow(p, cmap="Greys", vmin=0, vmax=1)
+        ax.contour(g, levels=[0.5], colors="tab:red", linewidths=1.5)
+        ax.set_title(f"prediction '{name}': object pixels p = {p_obj}", fontsize=10)
+        ax.set_xticks([])
+        ax.set_yticks([])
+    names = list(ex)
+    x = torch.arange(len(names)).float()
+    bars_ce = axes[2].bar(x - 0.2, [ex[n][0] for n in names], 0.4, label="mean pixel CE")
+    bars_d = axes[2].bar(x + 0.2, [ex[n][1] for n in names], 0.4, label="Dice loss")
+    axes[2].bar_label(bars_ce, fmt="%.3f", fontsize=9)
+    axes[2].bar_label(bars_d, fmt="%.2f", fontsize=9)
+    axes[2].set_xticks(x, [f"'{n}'" for n in names])
+    axes[2].set_ylim(0, 1.15)
+    axes[2].legend(fontsize=9)
+    axes[2].set_title("4×4 object in a 32×32 image (red outline)", fontsize=10)
+    _show_or_save(fig, out)
+
+
+def plot_mask_head(out: Path | None = None) -> None:
+    import matplotlib.pyplot as plt
+
+    fig, axes = plt.subplots(1, 2, figsize=(12.5, 4.4), gridspec_kw={"width_ratios": [2.3, 1]})
+    ax = axes[0]
+    steps = [
+        ("RoIAlign\n256 × 14 × 14", "whitesmoke", "gray"),
+        ("4 × (3×3 conv,\nReLU)\n256 × 14 × 14", "lavender", "slateblue"),
+        ("transposed conv\n×2\n256 × 28 × 28", "lavender", "slateblue"),
+        ("1×1 conv\nK × 28 × 28\none mask per class", "mistyrose", "tab:red"),
+    ]
+    w, gap = 1.75, 0.65
+    for i, (text, fc, ec) in enumerate(steps):
+        x = 1.0 + (w + gap) * i
+        _box(ax, x, 2.0, w, 1.1, text, fc=fc, ec=ec, fontsize=9.5)
+        if i:  # from the right side of the previous box to the left side of this one
+            _arrow(ax, x - w / 2 - gap + 0.04, 2.0, x - w / 2 - 0.04, 2.0, lw=1.6)
+    ax.text(
+        4.6,
+        0.8,
+        "keep the mask of the class from the box head; sigmoid; "
+        "training loss: per-pixel BCE on that mask only",
+        ha="center",
+        fontsize=9.5,
+    )
+    ax.set_xlim(0, 9.3)
+    ax.set_ylim(0.4, 3.0)
+    ax.axis("off")
+    yy, xx = torch.meshgrid(torch.arange(28.0), torch.arange(28.0), indexing="ij")
+    small = ((yy - 13.5) ** 2 + (xx - 13.5) ** 2 <= 12**2).float()
+    box = (20, 14, 70, 54)
+    pasted = paste_mask(small, box, 64, 80)
+    axes[1].imshow(pasted, cmap="Blues", interpolation="nearest")
+    x1, y1, x2, y2 = box
+    axes[1].add_patch(
+        plt.Rectangle((x1 - 0.5, y1 - 0.5), x2 - x1, y2 - y1, fill=False, ec="tab:red", lw=1.5)
+    )
+    axes[1].set_title("28×28 mask resized into its 50×40 box", fontsize=10)
+    axes[1].axis("off")
+    _show_or_save(fig, out)
+
+
+def plot_sam(out: Path | None = None) -> None:
+    import matplotlib.pyplot as plt
+
+    fig, ax = plt.subplots(figsize=(11.5, 4.2))
+    _box(ax, 1.0, 3.0, 1.5, 0.8, "image\n1024²", fc="whitesmoke", ec="gray", fontsize=9.5)
+    _box(ax, 3.4, 3.0, 2.3, 0.95, "image encoder (ViT)\nheavy, once per image", fontsize=9.5)
+    _box(ax, 6.2, 3.0, 2.0, 0.8, "embedding\n256 × 64²", fc="whitesmoke", ec="gray", fontsize=9.5)
+    _box(
+        ax,
+        1.0,
+        1.0,
+        1.5,
+        0.95,
+        "prompts:\npoints, box,\nmask",
+        fc="whitesmoke",
+        ec="gray",
+        fontsize=9.5,
+    )
+    _box(ax, 3.4, 1.0, 2.3, 0.8, "prompt encoder\ntokens", fontsize=9.5)
+    _box(
+        ax,
+        8.6,
+        2.0,
+        2.0,
+        1.2,
+        "mask decoder\nlight, ~50 ms\nper prompt on CPU",
+        fc="mistyrose",
+        ec="tab:red",
+        fontsize=9.5,
+    )
+    _box(
+        ax,
+        10.85,
+        2.0,
+        1.4,
+        1.2,
+        "3 masks\n+ predicted\nIoU each",
+        fc="whitesmoke",
+        ec="gray",
+        fontsize=9.5,
+    )
+    _arrow(ax, 1.75, 3.0, 2.25, 3.0)
+    _arrow(ax, 4.55, 3.0, 5.2, 3.0)
+    _arrow(ax, 7.2, 3.0, 7.6, 2.3)
+    _arrow(ax, 1.75, 1.0, 2.25, 1.0)
+    _arrow(ax, 4.55, 1.0, 7.6, 1.7)
+    _arrow(ax, 9.6, 2.0, 10.15, 2.0)
+    ax.text(
+        8.6, 3.2, "new prompts reuse\nthe same embedding", ha="center", fontsize=9, color="tab:red"
+    )
+    ax.set_xlim(0.1, 11.7)
+    ax.set_ylim(0.3, 3.7)
+    ax.axis("off")
+    _show_or_save(fig, out)
+
+
+MIOU_EXAMPLE = torch.tensor([[50, 2, 3], [4, 20, 1], [6, 0, 14]])  # rows: true; columns: predicted
+
+
+def plot_miou(out: Path | None = None) -> None:
+    import matplotlib.pyplot as plt
+
+    cm = MIOU_EXAMPLE
+    iou = iou_per_class(cm)
+    names = ["road", "car", "person"]
+    fig, ax = plt.subplots(figsize=(8.4, 4.8))
+    ax.imshow(cm, cmap="Blues", vmax=80)
+    for i in range(3):
+        for j in range(3):
+            ax.text(j, i, str(cm[i, j].item()), ha="center", va="center", fontsize=12)
+    ax.add_patch(plt.Rectangle((-0.5, 1.5), 3, 1, fill=False, ec="tab:orange", lw=2.5))
+    ax.add_patch(plt.Rectangle((1.5, -0.5), 1, 3, fill=False, ec="tab:green", lw=2.5))
+    ax.set_xticks(range(3), names)
+    ax.set_yticks(range(3), [f"{n}  (IoU {v:.2f})" for n, v in zip(names, iou, strict=True)])
+    ax.set_xlabel("predicted class")
+    ax.set_ylabel("true class")
+    ax.set_title(
+        f"person: IoU = 14 / (14 + 4 + 6) = {iou[2]:.2f}     mIoU = {mean_iou(cm):.2f}",
+        fontsize=10.5,
+    )
+    ax.text(
+        1.06,
+        0.5,
+        "person:\norange row: FN = 6\ngreen column: FP = 1 + 3 = 4",
+        fontsize=10,
+        va="center",
+        transform=ax.transAxes,
+    )
+    _show_or_save(fig, out)
+
+
+# ---------------------------------------------------------------------------
+# Tests
+# ---------------------------------------------------------------------------
+
+
+def test_confusion_matrix_and_miou():
+    pred = torch.tensor([[0, 0, 1], [1, 1, 0]])
+    target = torch.tensor([[0, 1, 1], [1, IGNORE, 0]])
+    cm = confusion_matrix(pred, target, 2)
+    assert cm.tolist() == [[2, 0], [1, 2]]  # the ignored pixel is not counted
+    assert torch.allclose(iou_per_class(cm), torch.tensor([2 / 3, 2 / 3]))
+    iou = iou_per_class(MIOU_EXAMPLE)
+    assert torch.allclose(iou, torch.tensor([50 / 65, 20 / 27, 14 / 24]))
+
+
+def test_dataset_miou_differs_from_mean_of_per_image_miou():
+    # Image 1: a large car, half found. Image 2: a tiny car, missed.
+    t1, p1 = torch.tensor([0] * 4 + [1] * 96), torch.tensor([0] * 4 + [1] * 48 + [0] * 48)
+    t2, p2 = torch.tensor([0] * 98 + [1] * 2), torch.zeros(100, dtype=torch.long)
+    per_image = [mean_iou(confusion_matrix(p, t, 2)) for p, t in ((p1, t1), (p2, t2))]
+    dataset = mean_iou(confusion_matrix(p1, t1, 2) + confusion_matrix(p2, t2, 2))
+    assert not math.isclose(sum(per_image) / 2, dataset, rel_tol=0.05)
+
+
+def test_dice_loss_and_ce_example():
+    target = torch.randint(0, 3, (2, 8, 8))
+    perfect = F.one_hot(target, 3).permute(0, 3, 1, 2).float() * 50
+    assert dice_loss(perfect, target) < 1e-3
+    ex = ce_and_dice_example()
+    assert ex["miss"][0] < 0.1 and ex["miss"][1] > 0.95  # CE barely notices the missed object
+    assert ex["found"][1] < 0.35
+
+
+def test_unet_shapes_and_skips():
+    x = torch.randn(2, 3, 64, 64)
+    assert UNet(n_classes=5)(x).shape == (2, 5, 64, 64)
+    assert UNet(n_classes=5, skips=False)(x).shape == (2, 5, 64, 64)
+    paper = UNet(3, 2, base=64, depth=4, bn=False)
+    assert 30e6 < n_params(paper) < 32e6  # "about 31 million"
+
+
+def test_paste_mask():
+    m = paste_mask(torch.ones(28, 28), (10, 5, 30, 25), 40, 50)
+    assert m.shape == (40, 50) and m.sum() == 20 * 20 and m[5, 10] and not m[4, 10]
+
+
+def test_panoptic_quality():
+    sem, inst = make_scene()
+    gt = [(int(sem[inst == k][0]), inst == k) for k in (1, 2, 3)]
+    assert panoptic_quality(gt, gt) == (1.0, 1.0, 1.0)
+    pq, sq, rq = panoptic_quality(gt[:2], gt)  # one object missed
+    assert sq == 1.0 and math.isclose(rq, 2 / 2.5) and math.isclose(pq, 0.8)
+
+
+if __name__ == "__main__":
+    for name, (ce, dice) in ce_and_dice_example().items():
+        print(f"prediction '{name}': mean pixel CE {ce:.4f}, Dice loss {dice:.3f}")
+    print(
+        "IoU per class:",
+        [round(v, 3) for v in iou_per_class(MIOU_EXAMPLE).tolist()],
+        f"mIoU {mean_iou(MIOU_EXAMPLE):.3f}",
+    )
+    print(
+        f"U-Net parameters: small {n_params(UNet()):,}, "
+        f"paper size {n_params(UNet(3, 2, base=64, depth=4, bn=False)):,}"
+    )
+    if "--save" in sys.argv:
+        plot_tasks(ASSETS / "seg-tasks.png")
+        plot_unet(ASSETS / "unet.png")
+        plot_aspp(ASSETS / "aspp.png")
+        plot_ce_vs_dice(ASSETS / "ce-vs-dice.png")
+        plot_mask_head(ASSETS / "mask-head.png")
+        plot_sam(ASSETS / "sam.png")
+        plot_miou(ASSETS / "miou.png")
