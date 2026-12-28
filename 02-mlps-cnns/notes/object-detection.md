@@ -155,7 +155,7 @@ The first stage only has to find everything that looks like an object, so it can
 | 1. Backbone | The CNN computes one feature map for the whole image | $1024 \times 50 \times 50$ |
 | 2. RPN | A $3 \times 3$ convolution followed by two $1 \times 1$ convolutions predicts, at each of the $50 \times 50$ positions and for each of 9 anchors, an objectness score and 4 box offsets | $50 \cdot 50 \cdot 9 = 22{,}500$ anchors, each with a score and a refined box |
 | 3. Proposals | The refined anchors are sorted by objectness; NMS with IoU 0.7 removes duplicates; the best ones are kept | About 300 to 2,000 proposals |
-| 4. RoIAlign | Each proposal's region of the feature map is resampled to a fixed grid | $1024 \times 7 \times 7$ per proposal |
+| 4. RoIAlign | Each proposal's region of the feature map is resampled to a fixed grid; the original paper used RoI pooling, and today's implementations use RoIAlign from Mask R-CNN | $1024 \times 7 \times 7$ per proposal |
 | 5. Box head | For each proposal, a few layers output a softmax over $K$ classes plus background, and 4 box offsets for each class, relative to the proposal | $K + 1$ scores and $4K$ offsets per proposal |
 | 6. Post-processing | Per-class NMS with IoU 0.5, keeping the best 100 boxes | Final detections |
 
@@ -168,7 +168,7 @@ Each box is refined twice: the RPN adjusts an anchor into a proposal, and the bo
 | Examples per image | 256 anchors, up to half of them positive | 512 proposals, up to a quarter of them positive |
 | Positive | IoU above 0.7 with an object, or the best anchor for an object | IoU of at least 0.5 with an object |
 | Negative | IoU below 0.3 | IoU below 0.5 |
-| Classification loss | object or background | $K$ classes or background, softmax cross-entropy |
+| Classification loss | object or background, binary cross-entropy | $K$ classes or background, softmax cross-entropy |
 | Box loss | smooth L1 on the offsets from the anchor, positives only | smooth L1 on the offsets from the proposal, for the true class, positives only |
 
 Sampling a fixed share of positives is how two-stage detectors handle the imbalance between objects and background; one-stage detectors use the focal loss instead (section 4).
