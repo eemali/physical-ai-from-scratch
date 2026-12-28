@@ -8,7 +8,8 @@ are thinned out with NMS and scored with AP.
 
 Run the demo:    uv run python 02-mlps-cnns/code/detection.py
 Save figures:    add --save (writes iou.png, giou.png, anchors.png, nms.png, fpn.png,
-                 detector-pipelines.png, focal-loss.png, detr.png and pr-curve.png
+                 detector-pipelines.png, faster-rcnn.png, roi-align.png, focal-loss.png,
+                 detr.png and pr-curve.png
                  to 02-mlps-cnns/assets/)
 Run the tests:   uv run pytest 02-mlps-cnns
 """
@@ -542,6 +543,145 @@ def plot_pipelines(out: Path | None = None) -> None:
     _show_or_save(fig, out)
 
 
+def plot_faster_rcnn(out: Path | None = None) -> None:
+    """Faster R-CNN on an 800 x 800 image with one stride-16 feature map."""
+    import matplotlib.pyplot as plt
+
+    fig, ax = plt.subplots(figsize=(13, 4.6))
+    main = [
+        (0.9, "image", "3 × 800 × 800", "whitesmoke"),
+        (3.0, "1. backbone", "", "lavender"),
+        (5.2, "feature map", "1024 × 50 × 50", "whitesmoke"),
+        (7.6, "4. RoIAlign", "1024 × 7 × 7\nper proposal", "lavender"),
+        (9.9, "5. box head", "K + 1 scores,\n4K offsets", "mistyrose"),
+        (12.1, "6. NMS per class", "final\ndetections", "whitesmoke"),
+    ]
+    y = 1.6
+    for x, title, shape, fc in main:
+        _box(ax, x, y, 1.75, 0.8, title, fc=fc, ec="gray", fontsize=10)
+        if shape:
+            ax.text(x, y - 0.65, shape, ha="center", va="top", fontsize=9, color="dimgray")
+    for (x0, *_), (x1, *_) in zip(main, main[1:], strict=False):
+        _arrow(ax, x0 + 0.88, y, x1 - 0.88, y)
+    top = 3.6
+    _box(ax, 5.2, top, 1.75, 0.8, "2. RPN", fc="lavender", ec="gray", fontsize=10)
+    ax.text(
+        5.2,
+        top + 0.6,
+        "22,500 anchors: score\n+ 4 offsets each",
+        ha="center",
+        va="bottom",
+        fontsize=9,
+        color="dimgray",
+    )
+    _box(
+        ax,
+        7.6,
+        top,
+        1.95,
+        0.8,
+        "3. select proposals\nNMS at IoU 0.7",
+        fc="lavender",
+        ec="gray",
+        fontsize=9.5,
+    )
+    ax.text(
+        7.6,
+        top + 0.6,
+        "300 to 2,000\nproposals",
+        ha="center",
+        va="bottom",
+        fontsize=9,
+        color="dimgray",
+    )
+    _arrow(ax, 5.2, y + 0.4, 5.2, top - 0.4)
+    _arrow(ax, 6.08, top, 6.62, top)
+    _arrow(ax, 7.6, top - 0.4, 7.6, y + 0.4)
+    ax.text(
+        0.2, 4.9, "Stage 1: where might objects be?", fontsize=11, weight="bold", color="slateblue"
+    )
+    ax.text(
+        8.9,
+        0.25,
+        "Stage 2: what is each proposal, and where exactly?",
+        fontsize=11,
+        weight="bold",
+        color="tab:red",
+        ha="center",
+    )
+    ax.set_xlim(0, 13.1)
+    ax.set_ylim(0, 5.3)
+    ax.axis("off")
+    _show_or_save(fig, out)
+
+
+def plot_roi_align(out: Path | None = None) -> None:
+    """RoI pooling snaps the proposal and its bins to feature cells; RoIAlign does not.
+    Shown with 2 x 2 output bins for clarity (detectors use 7 x 7)."""
+    import matplotlib.patches as patches
+    import matplotlib.pyplot as plt
+
+    x1, y1, x2, y2 = 6.44, 3.3, 15.31, 9.8  # the proposal in feature-map cells
+    fig, axes = plt.subplots(1, 2, figsize=(12, 5.2))
+    for ax, align in zip(axes, (False, True), strict=True):
+        for k in range(5, 18):
+            ax.plot([k, k], [2, 11], color="lightgray", lw=0.8)
+        for k in range(2, 12):
+            ax.plot([5, 17], [k, k], color="lightgray", lw=0.8)
+        ax.add_patch(
+            patches.Rectangle((x1, y1), x2 - x1, y2 - y1, fill=False, ec="black", ls="--", lw=1.5)
+        )
+        if align:
+            bx, by, bw, bh = x1, y1, (x2 - x1) / 2, (y2 - y1) / 2
+            for i in range(2):
+                for j in range(2):
+                    ax.add_patch(
+                        patches.Rectangle(
+                            (bx + i * bw, by + j * bh), bw, bh, fill=False, ec="tab:green", lw=2
+                        )
+                    )
+                    for u in (0.25, 0.75):
+                        for v in (0.25, 0.75):
+                            ax.plot(
+                                bx + (i + u) * bw, by + (j + v) * bh, "o", color="tab:green", ms=5
+                            )
+            ax.set_title(
+                "RoIAlign: exact bins, 4 points per bin\nread by bilinear "
+                "interpolation and averaged",
+                fontsize=11,
+            )
+        else:
+            rx1, ry1, rx2, ry2 = round(x1), round(y1), round(x2), round(y2)
+            mx, my = (rx1 + rx2) // 2, (ry1 + ry2) // 2  # bin edges rounded to whole cells
+            for a, b in ((rx1, mx), (mx, rx2)):
+                for c, d in ((ry1, my), (my, ry2)):
+                    ax.add_patch(patches.Rectangle((a, c), b - a, d - c, fc="tab:red", alpha=0.12))
+                    ax.add_patch(
+                        patches.Rectangle(
+                            (a, c), b - a, d - c, fill=False, ec="tab:red", lw=2.5, zorder=3
+                        )
+                    )
+            ax.set_title(
+                "RoI pooling: box and bins rounded to whole cells,\nmax over the cells of each bin",
+                fontsize=11,
+            )
+        ax.text(x1, 2.55, f"proposal: x from {x1} to {x2} cells", fontsize=9.5)
+        ax.set_xlim(4.8, 17.2)
+        ax.set_ylim(11.2, 1.6)
+        ax.set_aspect("equal")
+        ax.axis("off")
+    fig.text(
+        0.5,
+        0.03,
+        "Gray grid: feature map cells (16 pixels each at stride 16). "
+        "Dashed: the proposal. Shown with 2 × 2 output bins; detectors use 7 × 7.",
+        ha="center",
+        fontsize=10,
+        color="dimgray",
+    )
+    _show_or_save(fig, out)
+
+
 def plot_focal_loss(out: Path | None = None) -> None:
     import matplotlib.pyplot as plt
 
@@ -710,6 +850,8 @@ if __name__ == "__main__":
         plot_nms(model, test, ASSETS / "nms.png")
         plot_fpn(ASSETS / "fpn.png")
         plot_pipelines(ASSETS / "detector-pipelines.png")
+        plot_faster_rcnn(ASSETS / "faster-rcnn.png")
+        plot_roi_align(ASSETS / "roi-align.png")
         plot_focal_loss(ASSETS / "focal-loss.png")
         plot_detr(ASSETS / "detr.png")
         plot_pr_curve(model, test, ASSETS / "pr-curve.png")
