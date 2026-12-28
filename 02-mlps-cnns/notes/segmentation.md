@@ -3,7 +3,7 @@
 **Phase:** 2 · **Code:** [`segmentation.py`](../code/segmentation.py) · **Related:** [object detection](object-detection.md), [convolutions](convolutions.md), [CNN architectures](cnn-architectures.md)
 
 > [!NOTE]
-> A segmentation network labels every pixel of an image. This note covers the three kinds of segmentation, the encoder–decoder networks that produce full-resolution outputs (FCN, U-Net and DeepLab), the losses that handle small objects, instance masks with Mask R-CNN and Mask2Former, promptable segmentation with SAM, and the metrics mIoU, mask AP and panoptic quality.
+> A segmentation network labels every pixel of an image. This note covers the three kinds of segmentation, the building blocks that recover full resolution (upsampling, skip connections, dilated convolutions and ASPP), the semantic networks built from them (FCN, U-Net and DeepLab), instance masks with Mask R-CNN, transformer and promptable segmentation with Mask2Former and SAM, and the losses and metrics: cross-entropy and Dice, mIoU, mask AP and panoptic quality.
 
 ## Introduction
 
@@ -31,15 +31,15 @@ In the figure, both discs get the same semantic label, so a robot could not tell
 
 Cars, people and cups are things, and each gets its own id. Road, sky and grass are stuff, labelled by class only. The distinction comes from the panoptic task.
 
-### 2. Encoder–decoder networks
+**The core difficulty: recognizing a region needs context, which needs low resolution, but its boundary needs high resolution.**
 
-**A segmentation network is a classifier applied at every pixel.**
+A classification backbone downsamples by 32 to see the whole object, so a $512 \times 512$ image gives a $16 \times 16$ map. Every segmentation network is a way to get both: the building blocks of section 2 recover the resolution, and sections 3 to 5 combine them into networks.
 
-The fully convolutional network (FCN) took a classification CNN, replaced its fully connected layers with convolutions, and added a $1 \times 1$ convolution that gives $K$ class scores at every position. The loss is cross-entropy at every pixel. Because the network has only convolutions, it accepts any image size.
+### 2. Building blocks
 
-**The encoder reduces the resolution to see context; the decoder restores it.**
+**Per-pixel classifier.** A $1 \times 1$ convolution on the last feature map gives $K$ class scores at every position, and the loss is cross-entropy at every pixel. This was the idea of the fully convolutional network (FCN): with only convolutions, the network accepts any image size.
 
-The backbone downsamples by 32, so a $512 \times 512$ image gives a $16 \times 16$ map of scores. Upsampling it by 32 at once gives blurred, blocky boundaries. FCN improved this by adding scores from earlier stages at strides 16 and 8 (FCN-16s and FCN-8s).
+**Upsampling.** The decoder brings the low-resolution maps back to the image size:
 
 | Upsampling | How | Notes |
 | --- | --- | --- |
@@ -47,23 +47,14 @@ The backbone downsamples by 32, so a $512 \times 512$ image gives a $16 \times 1
 | Transposed convolution | Learned weights; each input writes a weighted copy of the kernel into the output | Can produce checkerboard patterns where copies overlap unevenly |
 | Max unpooling | Puts each value back where the encoder's max pooling found it | SegNet; needs the pooling indices |
 
-**U-Net copies each encoder map to the decoder level of the same size.**
+**Skip connections.** Upsampling alone gives blurred, blocky boundaries, because the detail was lost in the encoder. Skips bring in the encoder's map of the same resolution, which still has the exact edges:
 
-![U-Net: the encoder halves the size and doubles the channels; the decoder upsamples and concatenates the encoder map of the same size](../assets/unet.png)
+| Combine by | How | Used by | Trade-off |
+| --- | --- | --- | --- |
+| Addition | Add the upsampled map and the encoder map (after a $1 \times 1$ convolution to match channels) | FCN, FPN | Cheap; the two maps are mixed before any layer can weigh them |
+| Concatenation | Stack the two maps' channels, then convolve | U-Net, DeepLabv3+ | The next convolution learns how to combine them; more channels |
 
-Each decoder level upsamples by 2, concatenates the encoder map of the same resolution, and applies two $3 \times 3$ convolutions. The encoder maps carry the fine detail, such as exact edges, that the downsampling lost. The decoder maps carry the context of what the region is. The concatenation lets the next convolutions combine the two.
-
-**U-Net concatenates the skip rather than adding it.**
-
-Addition, as in FPN and ResNet, forces the two maps to share channels and mixes them before any layer can weigh them. Concatenation keeps them separate, and the following convolution learns how to combine them, at the cost of more channels.
-
-**Example:** the original U-Net has about 31 million parameters (31,031,810 in the code, with padded convolutions and transposed-convolution upsampling). It was trained on about 30 microscopy images, with heavy augmentation. U-Net is still the default for medical images, and a U-Net is the denoising network of many image diffusion models.
-
-### 3. Keeping resolution: dilated convolutions
-
-**DeepLab keeps the feature map at stride 8 or 16 by replacing downsampling with dilation.**
-
-The last one or two stages of the backbone drop their stride, and their convolutions use dilation 2 or 4 instead, so the receptive field grows as if they still downsampled. The ratio of image size to feature-map size is the output stride.
+**Dilated convolutions and output stride.** Instead of recovering the resolution, a network can avoid losing it: the last one or two stages of the backbone drop their stride and use dilation 2 or 4, so the receptive field grows as if they still downsampled. The ratio of image size to feature-map size is the output stride.
 
 | Output stride | Map for a $512 \times 512$ image | Cost | Accuracy |
 | --- | --- | --- | --- |
@@ -71,17 +62,126 @@ The last one or two stages of the backbone drop their stride, and their convolut
 | 16 | $32 \times 32$ | Last stage on 4× more positions | Common default |
 | 8 | $64 \times 64$ | Last two stages on 4× and 16× more positions | Best, but slow and memory-heavy |
 
-**ASPP looks at the same map with several dilation rates in parallel.**
+**ASPP.** Atrous spatial pyramid pooling looks at the same map at several scales in parallel, so objects of different sizes are each covered by some branch:
 
 ![DeepLab's ASPP: four convolutions with different dilations and a global pooling branch, concatenated](../assets/aspp.png)
 
-Atrous spatial pyramid pooling has a $1 \times 1$ convolution, three $3 \times 3$ convolutions with dilations 6, 12 and 18, and a global average pooling branch for the whole image's context. Their outputs are concatenated and mixed by a $1 \times 1$ convolution. Objects of different sizes are each covered by some branch. The rates double at output stride 8.
+It has a $1 \times 1$ convolution, three $3 \times 3$ convolutions with dilations 6, 12 and 18, and a global average pooling branch for the whole image's context. Their outputs are concatenated and mixed by a $1 \times 1$ convolution. The rates double at output stride 8.
 
-**DeepLabv3+ adds a light decoder.**
+### 3. Semantic segmentation networks
 
-It upsamples the ASPP output by 4, concatenates the backbone's stride-4 features (reduced by a $1 \times 1$ convolution), refines them with two $3 \times 3$ convolutions, and upsamples by 4 again. This combines DeepLab's context with U-Net's sharp boundaries.
+| Network | Year | Added | Recovers resolution by |
+| --- | --- | --- | --- |
+| FCN | 2015 | Classification CNN made fully convolutional; per-pixel loss | Upsampling and adding scores from strides 16 and 8 (FCN-8s) |
+| U-Net | 2015 | Symmetric encoder and decoder; concatenated skips at every level | A full decoder |
+| SegNet | 2015 | Decoder upsamples with the encoder's pooling indices | Max unpooling |
+| DeepLabv3 | 2017 | Dilated backbone and ASPP | Not losing it: output stride 16 or 8 |
+| DeepLabv3+ | 2018 | A light decoder on top of DeepLabv3 | Dilation plus one stride-4 skip |
 
-### 4. Losses
+**U-Net copies each encoder map to the decoder level of the same size.**
+
+![U-Net: the encoder halves the size and doubles the channels; the decoder upsamples and concatenates the encoder map of the same size](../assets/unet.png)
+
+| Step | Operation | Shape for a $256 \times 256$ image |
+| --- | --- | --- |
+| 1. Encoder | At each of 4 levels: two $3 \times 3$ convolutions with ReLU, then $2 \times 2$ max pooling | $64 \times 256^2$ down to $512 \times 32^2$ |
+| 2. Bottleneck | Two $3 \times 3$ convolutions | $1024 \times 16^2$ |
+| 3. Decoder | At each level: upsample by 2, concatenate the encoder map of the same size, two $3 \times 3$ convolutions | $512 \times 32^2$ up to $64 \times 256^2$ |
+| 4. Classifier | $1 \times 1$ convolution | $K \times 256^2$ |
+
+The encoder maps carry the exact edges; the decoder maps carry the context of what the region is.
+
+**Example:** the original U-Net has about 31 million parameters (31,031,810 in the code, with padded convolutions and transposed-convolution upsampling). It was trained on about 30 microscopy images, with heavy augmentation. U-Net is still the default for medical images, and a U-Net is the denoising network of many image diffusion models.
+
+**DeepLabv3+ combines DeepLab's context with U-Net's sharp boundaries.**
+
+The backbone runs at output stride 16 with ASPP on top. The decoder upsamples the ASPP output by 4, concatenates the backbone's stride-4 features (reduced by a $1 \times 1$ convolution), refines them with two $3 \times 3$ convolutions, and upsamples by 4 again.
+
+### 4. Instance segmentation
+
+**Mask R-CNN adds a mask branch to Faster R-CNN.**
+
+| Step | Operation | Output |
+| --- | --- | --- |
+| 1. Backbone and FPN | ResNet with a feature pyramid, as in [object detection](object-detection.md) | Maps at strides 4 to 64 |
+| 2. RPN | Proposals from anchors | About 1,000 boxes |
+| 3. Box head | RoIAlign to $7 \times 7$, then class scores and box offsets | $K + 1$ scores and $4K$ offsets per box |
+| 4. Mask branch | RoIAlign to $14 \times 14$, then a small fully convolutional network | $K$ masks of $28 \times 28$ per box |
+| 5. Paste | The mask of the predicted class is resized to its box and thresholded at 0.5 | One full-image mask per object |
+
+![Mask R-CNN's mask branch: RoIAlign, four convolutions, a transposed convolution to 28 by 28 and one mask per class; the mask is resized into its box](../assets/mask-head.png)
+
+| | Training | Inference |
+| --- | --- | --- |
+| Boxes the mask branch sees | Positive proposals | The top 100 detections after NMS |
+| Which mask is used | The mask of the box's true class | The mask of the class from the box head |
+| Target | The object's mask cropped to the box and resized to $28 \times 28$ | None |
+| Loss | Mean binary cross-entropy over the $28 \times 28$ pixels of that mask only | None |
+
+**The masks of the classes do not compete.**
+
+A softmax across classes at every pixel would make the mask branch also decide the class. With one sigmoid mask per class, the box head decides the class and the mask branch only decides the shape. In the Mask R-CNN paper, this gave a mask AP of 30.3 against 24.8 with a softmax.
+
+**A $28 \times 28$ mask is enough because it is drawn relative to the box.**
+
+The box already gives the position and size, so the mask only describes the shape inside it. It is cheap to predict for 100 detections, but the boundaries of large objects are coarse after resizing.
+
+**Other instance methods avoid boxes and crops.**
+
+| Method | Year | Idea | Strength |
+| --- | --- | --- | --- |
+| YOLACT | 2019 | A set of whole-image prototype masks, combined with coefficients predicted for each detection | Real time |
+| SOLO | 2020 | Each cell of a grid predicts the mask of the object whose center falls in it | No boxes |
+
+### 5. Transformer and promptable segmentation
+
+**Mask2Former treats every kind of segmentation as a set of masks, each with a class.**
+
+| Step | Operation | Output |
+| --- | --- | --- |
+| 1. Backbone | ResNet or Swin transformer | Multi-scale feature maps |
+| 2. Pixel decoder | Combines and upsamples the scales | Per-pixel embeddings at stride 4 |
+| 3. Transformer decoder | $N$ learned queries (100 by default) attend to the features, as in DETR; masked attention lets each query attend only inside its current mask | $N$ refined queries |
+| 4. Heads | Each query predicts a class, including "no object", and a mask: the sigmoid of its dot product with every pixel's embedding | $N$ classes and $N$ masks |
+| 5. Training | Hungarian matching of queries to true segments; cross-entropy for classes, binary cross-entropy and Dice for masks | |
+
+For semantic segmentation, each query covers one class; for panoptic, one thing or one stuff region. Only the training labels change, so one network does all three tasks.
+
+**The Segment Anything Model (SAM) segments whatever a prompt points at, without classes.**
+
+![SAM: a heavy image encoder runs once; a light prompt encoder and mask decoder give three masks for each prompt](../assets/sam.png)
+
+| Part | What it does |
+| --- | --- |
+| Image encoder | A large ViT, pretrained with masked autoencoding, maps a $1024 \times 1024$ image to a $256 \times 64 \times 64$ embedding, once per image |
+| Prompt encoder | Turns points, boxes or a rough mask into tokens |
+| Mask decoder | Two light transformer layers that let the prompt tokens and the image embedding attend to each other; about 50 ms per prompt on a CPU |
+| Output | Three masks and a predicted IoU for each |
+
+**SAM outputs three masks because a prompt is ambiguous.**
+
+A point on a person's shirt could mean the shirt, the person, or the whole group. SAM predicts three masks, roughly a part, a larger part and the whole object, and the loss is taken on the best of the three only. The predicted IoU ranks them.
+
+**SAM was trained on 1.1 billion masks over 11 million images, collected with the model in the loop.**
+
+Annotators first corrected SAM's masks; later, SAM labelled images automatically. It has no class labels, so on its own it cannot say what the mask is.
+
+**For classes, SAM is combined with a detector.**
+
+An open-vocabulary detector such as Grounding DINO turns a text prompt into boxes, and SAM turns each box into a mask. SAM 2 (2024) extends SAM to video with a memory of earlier frames, so an object prompted once is tracked through the video.
+
+**The families compared:**
+
+| | U-Net, DeepLab | Mask R-CNN | Mask2Former | SAM |
+| --- | --- | --- | --- | --- |
+| Output | A class per pixel | A mask and class per object | Masks with classes, for any of the three tasks | Masks for a prompt, no classes |
+| Classes | Fixed in training | Fixed in training | Fixed in training | None; any object a prompt points at |
+| Speed | Real time with a light encoder | Moderate | Slower | Heavy encoder once, fast decoder per prompt |
+| Typical use | Drivable area, medical images | Grasping known objects | Best accuracy, panoptic | Labelling, objects never seen in training |
+
+### 6. Training and evaluation
+
+#### Losses
 
 **The standard loss is cross-entropy averaged over the pixels that are not ignored.**
 
@@ -107,70 +207,9 @@ $p_i$ is the predicted probability of the class at pixel $i$ and $g_i$ is 1 if t
 
 **In practice, cross-entropy and Dice are often added.**
 
-The Dice loss treats every class equally, but its gradient is noisy when a class has few pixels. Cross-entropy gives smooth gradients for every pixel. The sum is the usual choice for medical images and other tasks with small structures.
+The Dice loss treats every class equally, but its gradient is noisy when a class has few pixels. Cross-entropy gives smooth gradients for every pixel. The sum is the usual choice for medical images and other tasks with small structures, and Mask2Former uses it for its masks.
 
-### 5. Instance and panoptic segmentation
-
-**Mask R-CNN adds a mask branch to Faster R-CNN.**
-
-Each proposal is cropped with RoIAlign; the box head classifies it and refines its box, as in the [object detection](object-detection.md) note. A third branch, a small fully convolutional network, predicts a mask inside the box.
-
-![Mask R-CNN's mask branch: RoIAlign, four convolutions, a transposed convolution to 28 by 28 and one mask per class; the mask is resized into its box](../assets/mask-head.png)
-
-| Step | Training | Inference |
-| --- | --- | --- |
-| Masks out | $K$ masks of $28 \times 28$ per RoI, one per class, each with a sigmoid | Same, for the top 100 detections after NMS |
-| Which mask is used | The mask of the RoI's true class | The mask of the class from the box head |
-| Target | The object's mask cropped to the RoI and resized to $28 \times 28$ | None |
-| Loss | Mean binary cross-entropy over the $28 \times 28$ pixels of that mask only | None |
-| Result | None | Mask resized to the box, thresholded at 0.5 and pasted into the image |
-
-**The masks of the classes do not compete.**
-
-A softmax across classes at every pixel would make the mask branch also decide the class. With one sigmoid mask per class, the box head decides the class and the mask branch only decides the shape. In the Mask R-CNN paper, this gave a mask AP of 30.3 against 24.8 with a softmax.
-
-**A $28 \times 28$ mask is enough because it is drawn relative to the box.**
-
-The box already gives the position and size, so the mask only describes the shape inside it. It is cheap to predict for 100 detections, but the boundaries of large objects are coarse after resizing.
-
-**Other instance methods avoid boxes and crops.**
-
-| Method | Idea | Strength |
-| --- | --- | --- |
-| YOLACT (2019) | A set of whole-image prototype masks, combined with coefficients predicted for each detection | Real time |
-| SOLO (2020) | Each cell of a grid predicts the mask of the object whose center falls in it | No boxes |
-| Mask2Former (2022) | Queries each predict a class and a mask, as in DETR | One network for all three tasks |
-
-**Mask2Former treats every kind of segmentation as a set of masks, each with a class.**
-
-A pixel decoder produces a per-pixel embedding map. A transformer decoder, like DETR's, refines $N$ query vectors. Each query predicts a class, including "no object", and a mask, given by the dot product of the query with each pixel's embedding, followed by a sigmoid. Training matches queries to objects with the Hungarian algorithm. For semantic segmentation, each query covers one class; for panoptic segmentation, one thing or one stuff region. Its masked attention lets each query attend only to the pixels inside its current mask.
-
-### 6. Promptable segmentation
-
-**The Segment Anything Model (SAM) segments whatever a prompt points at, without classes.**
-
-![SAM: a heavy image encoder runs once; a light prompt encoder and mask decoder give three masks for each prompt](../assets/sam.png)
-
-| Part | What it does |
-| --- | --- |
-| Image encoder | A large ViT, pretrained with masked autoencoding, maps a $1024 \times 1024$ image to a $256 \times 64 \times 64$ embedding, once per image |
-| Prompt encoder | Turns points, boxes or a rough mask into tokens |
-| Mask decoder | Two light transformer layers that let the prompt tokens and the image embedding attend to each other; about 50 ms per prompt on a CPU |
-| Output | Three masks and a predicted IoU for each |
-
-**SAM outputs three masks because a prompt is ambiguous.**
-
-A point on a person's shirt could mean the shirt, the person, or the whole group. SAM predicts three masks, roughly a part, a larger part and the whole object, and the loss is taken on the best of the three only. The predicted IoU ranks them.
-
-**SAM was trained on 1.1 billion masks over 11 million images, collected with the model in the loop.**
-
-Annotators first corrected SAM's masks; later, SAM labelled images automatically. It has no class labels, so on its own it cannot say what the mask is.
-
-**For classes, SAM is combined with a detector.**
-
-An open-vocabulary detector such as Grounding DINO turns a text prompt into boxes, and SAM turns each box into a mask. SAM 2 (2024) extends SAM to video with a memory of earlier frames, so an object prompted once is tracked through the video.
-
-### 7. Evaluation
+#### Metrics
 
 **Pixel accuracy is misleading, because large classes dominate it.**
 
@@ -229,7 +268,7 @@ def iou_per_class(cm):
     return tp / (cm.sum(0) + cm.sum(1) - tp)  # TP / (TP + FP + FN)
 ```
 
-The tests check mIoU against worked examples, including the one of section 7, that the dataset mIoU differs from the average of per-image mIoUs, the Dice loss and the example of section 4, the U-Net's output shape and parameter count, the pasted mask's position, and PQ when one object is missed.
+The tests check mIoU against worked examples, including the one of section 6, that the dataset mIoU differs from the average of per-image mIoUs, the Dice loss and the cross-entropy example of section 6, the U-Net's output shape and parameter count, the pasted mask's position, and PQ when one object is missed.
 
 ## Interview questions
 
