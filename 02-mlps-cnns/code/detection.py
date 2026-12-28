@@ -437,8 +437,11 @@ def plot_anchors(out: Path | None = None) -> None:
     ax.set_title(
         "9 anchors (3 sizes × 3 aspect ratios) at one cell\nof an 8 × 8 feature map", fontsize=11
     )
-    ax.set_xlim(0, grid * stride)
-    ax.set_ylim(grid * stride, 0)
+    shown = anchors[loc : loc + 9]  # the limits include the whole grid and every anchor
+    lo = min(0.0, shown[:, :2].min().item()) - 8
+    hi = max(grid * stride, shown[:, 2:].max().item()) + 8
+    ax.set_xlim(lo, hi)
+    ax.set_ylim(hi, lo)
     ax.set_aspect("equal")
     ax.axis("off")
     _show_or_save(fig, out)
