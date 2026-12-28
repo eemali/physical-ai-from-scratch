@@ -240,13 +240,52 @@ With cross-entropy, the gradient is mostly about making easy background even mor
 
 ![The DETR pipeline: backbone, encoder, decoder with object queries, and Hungarian matching to the ground truth](../assets/detr.png)
 
+**DETR step by step**, for an $800 \times 800$ image, $K$ classes and $N = 100$ queries:
+
+| Step | What happens | Shape |
+| --- | --- | --- |
+| 1. Backbone | ResNet-50 computes its last feature map, at stride 32 | $2048 \times 25 \times 25$ |
+| 2. Tokens | A $1 \times 1$ convolution reduces the channels, and the map is flattened into a sequence, with positional encodings added | 625 tokens of size 256 |
+| 3. Encoder | Six transformer layers of self-attention among the 625 tokens, so every position can use the context of the whole image | 625 tokens of size 256 |
+| 4. Decoder | Six transformer layers turn 100 learned object queries into 100 object descriptions: the queries attend to each other and to the encoder's tokens | 100 vectors of size 256 |
+| 5. Heads | For each of the 100: a softmax over $K$ classes plus "no object", and a small network that outputs a box $(c_x, c_y, w, h)$, divided by the image size | 100 predictions |
+
+At test time, the predictions classified as "no object" are dropped; there is no NMS.
+
+- **Object queries are learned slots, each producing at most one object.**
+
+    A query is a learned vector; through cross-attention, it gathers features from the part of the image it attends to. Because the queries also attend to each other, a query can see that another one already covers an object and predict "no object" instead. With 100 queries, DETR can detect at most 100 objects per image.
+
 - **Hungarian matching assigns each object to exactly one prediction.**
 
     In training, a cost is computed for every pair of prediction and ground-truth object, from the class probability and the L1 and GIoU distances of the boxes. The Hungarian algorithm finds the one-to-one assignment with the lowest total cost; matched predictions learn their object, and all others learn "no object". Since duplicates are penalized, the model learns not to produce them, and no NMS or anchors are needed.
 
-- **DETR trains slowly, and later versions fix it.**
+**Example:** three queries and two objects, a cat and a dog, with these matching costs (lower is better):
 
-    The original needed about 500 epochs on COCO, about ten times more than Faster R-CNN, and was weak on small objects. Deformable DETR attends only to a few sampled points per query, which trains about ten times faster and handles multiple scales. RT-DETR reaches real-time speed, comparable to YOLO.
+| | cat | dog |
+| --- | --- | --- |
+| Query 1 | 0.2 | 0.9 |
+| Query 2 | 0.3 | 0.4 |
+| Query 3 | 0.8 | 0.7 |
+
+The one-to-one assignment with the lowest total is query 1 to the cat and query 2 to the dog, with a total of $0.2 + 0.4 = 0.6$; query 3 learns "no object". Query 2 is also close to the cat, but the cat already has a better match, so query 2 is trained to predict the dog.
+
+**The loss.** For each matched pair, cross-entropy on the class plus the box losses; for each unmatched query, cross-entropy on "no object":
+
+$$
+L = \sum_{i=1}^{N} \Big[ -\log \hat{p} _{\sigma(i)}(c_i) + \mathbb{1} _{c_i \ne \varnothing} \big( \lambda _{L1} \lVert b_i - \hat{b} _{\sigma(i)} \rVert_1 + \lambda _{\text{GIoU}} (1 - \text{GIoU}(b_i, \hat{b} _{\sigma(i)})) \big) \Big]
+$$
+
+where $\sigma$ is the matching, $c_i$ and $b_i$ are the class and box of ground-truth object $i$, or "no object" $\varnothing$ for the padding up to $N$, and $\lambda _{L1} = 5$, $\lambda _{\text{GIoU}} = 2$. The "no object" class is down-weighted by a factor of 10, since most queries are unmatched. The same loss is also applied after every decoder layer, which helps training.
+
+**How the design evolved:**
+
+| Model | Year | What changed | Problem it solved |
+| --- | --- | --- | --- |
+| DETR | 2020 | Set prediction with object queries and Hungarian matching | Removed anchors and NMS; 42 AP on COCO, like Faster R-CNN, but needed about 500 epochs, ten times more, and was weak on small objects |
+| Deformable DETR | 2020 | Each query attends to only a few sampled points, on several feature map levels | About ten times faster training and better small objects |
+| RT-DETR | 2023 | An efficient encoder for multi-scale features | Real-time speed, 53 AP at 108 images per second on a T4 GPU, competitive with YOLO |
+| OWL-ViT, Grounding DINO | 2022, 2023 | A vision-language model gives the classes as text | Open vocabulary: objects named at test time |
 
 - **Open-vocabulary detectors find objects described by text.**
 
@@ -287,7 +326,20 @@ $$
 \text{mAP} = \frac{1}{K} \sum_{k=1}^{K} \text{AP}_k
 $$
 
-**Example:** three detections, ranked as hit, miss, hit, for 2 objects give precisions $1, 1/2, 2/3$ at recalls $1/2, 1/2, 1$. After the replacement, the precision is 1 up to recall 0.5 and 2/3 from there to recall 1, so $\text{AP} = 0.5 \cdot 1 + 0.5 \cdot 2/3 = 0.83$.
+**Example:** six detections for 4 objects, ranked by score as hit, hit, miss, hit, miss, hit:
+
+| Detection | Result | Precision | Recall |
+| --- | --- | --- | --- |
+| 1 | hit | 1/1 = 1.00 | 1/4 = 0.25 |
+| 2 | hit | 2/2 = 1.00 | 2/4 = 0.50 |
+| 3 | miss | 2/3 = 0.67 | 0.50 |
+| 4 | hit | 3/4 = 0.75 | 3/4 = 0.75 |
+| 5 | miss | 3/5 = 0.60 | 0.75 |
+| 6 | hit | 4/6 = 0.67 | 4/4 = 1.00 |
+
+![Precision and recall after each of six ranked detections, the curve made non-increasing, and the area under it, which is the AP](../assets/ap-definition.png)
+
+The raw curve zigzags: each miss lowers the precision and the next hit raises it again. Replacing each precision by the best precision at that recall or higher gives the staircase: 1 up to recall 0.5, 0.75 up to 0.75, and 0.67 up to 1. AP is the area under it: $0.5 \cdot 1 + 0.25 \cdot 0.75 + 0.25 \cdot 0.67 = 0.854$.
 
 ![Precision-recall curves of the tiny detector for squares and discs, at IoU 0.5 and 0.75](../assets/pr-curve.png)
 
