@@ -258,7 +258,7 @@ The box already gives the position and size, so the mask only describes the shap
 
 **A mask is the dot product of a query's mask embedding with every pixel's embedding.**
 
-Each query's 256-dimensional embedding $\mathbf{e}_q$ acts as a template: the mask logit at pixel $(i, j)$ is $m_q(i, j) = \mathbf{e}_q^\top \mathbf{E}(i, j)$, so the mask covers the pixels whose embeddings point the same way. This equals a $1 \times 1$ convolution on $E$ whose filter is made by the query.
+Each query's 256-dimensional embedding $\mathbf{e}_q$ acts as a template: the mask logit at pixel $(i, j)$ is $m_q(i, j) = \mathbf{e}_q^\top \mathbf{E}(i, j)$, so the mask covers the pixels whose embeddings point in a similar direction to the template (a positive dot product). This equals a $1 \times 1$ convolution on $E$ whose filter is made by the query.
 
 **Example:** with 3 dimensions, if disc pixels have embeddings near $[2 \ 0 \ 1]^\top$ and sky pixels near $[-1 \ 2 \ 0]^\top$, the template $[1 \ {-1} \ 0]^\top$ gives logits 2 and −3, so sigmoids of 0.88 and 0.05: the disc is in the mask and the sky is not.
 
