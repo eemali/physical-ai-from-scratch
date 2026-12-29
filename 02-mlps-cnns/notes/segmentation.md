@@ -108,7 +108,17 @@ The five outputs are concatenated into 1280 channels, and a $1 \times 1$ convolu
 
 ![FCN: the VGG-16 encoder and one decoder; FCN-32s exits after the score layer, FCN-16s after the pool4 skip, FCN-8s after the pool3 skip](../assets/fcn.png)
 
-VGG-16's fully connected layers become convolutions with the same weights: fc6 a $7 \times 7$ convolution with 4096 filters, fc7 a $1 \times 1$ convolution. The skips add class scores, not features: each finer stage is first reduced to $K$ channels by a $1 \times 1$ convolution. The ×2 upsamplings are transposed convolutions initialized to bilinear interpolation. On VOC 2011 val, the mIoU rises from 59.4 (32s) to 62.4 (16s) but only to 62.7 (8s): each finer skip helps less, which motivated full decoders (U-Net) and dilated backbones (DeepLab).
+VGG-16's fully connected layers become convolutions with the same weights:
+
+| Layer | In VGG-16 (for a $224 \times 224$ image) | In FCN |
+| --- | --- | --- |
+| fc6 | Fully connected: pool5's $512 \times 7 \times 7$ map flattened to 25,088 inputs, 4096 outputs | $7 \times 7$ convolution: 4096 filters of $512 \times 7 \times 7$ |
+| fc7 | Fully connected: 4096 inputs, 4096 outputs | $1 \times 1$ convolution: 4096 filters of $4096 \times 1 \times 1$ |
+| fc8 | Fully connected: 4096 inputs, 1000 ImageNet classes | Replaced by the score layer: $1 \times 1$ convolution with $K$ filters |
+
+Each row of fc6's $4096 \times 25{,}088$ weight matrix is reshaped into one $512 \times 7 \times 7$ filter. On a $7 \times 7$ map, the convolution fits in exactly one place and gives the same 4096 outputs as the fully connected layer; on a larger map, it slides and gives one output per $7 \times 7$ window.
+
+The skips add class scores, not features: each finer stage is first reduced to $K$ channels by a $1 \times 1$ convolution. The ×2 upsamplings are transposed convolutions initialized to bilinear interpolation. On VOC 2011 val, the mIoU rises from 59.4 (32s) to 62.4 (16s) but only to 62.7 (8s): each finer skip helps less, which motivated full decoders (U-Net) and dilated backbones (DeepLab).
 
 </details>
 
