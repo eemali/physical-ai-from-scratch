@@ -112,13 +112,7 @@ The five outputs are concatenated into 1280 channels, and a $1 \times 1$ convolu
 
 ![FCN-8s: skips from pool4 and pool3, each added after a ×2 upsampling, then upsampled by 8](../assets/fcn-8s.png)
 
-| Version | Skips | Map before the last upsampling | Last upsampling | VOC 2011 val mIoU |
-| --- | --- | --- | --- | --- |
-| FCN-32s | None | $21 \times 16 \times 16$ | ×32 | 59.4 |
-| FCN-16s | pool4 (stride 16) | $21 \times 32 \times 32$ | ×16 | 62.4 |
-| FCN-8s | pool4 and pool3 (stride 16 and 8) | $21 \times 64 \times 64$ | ×8 | 62.7 |
-
-VGG-16's fully connected layers become convolutions with the same weights: fc6 a $7 \times 7$ convolution with 4096 filters, fc7 a $1 \times 1$ convolution. The skips add class scores, not features: each finer stage is first reduced to $K$ channels by a $1 \times 1$ convolution. The ×2 upsamplings are transposed convolutions initialized to bilinear interpolation. The gain shrinks from 3 points (32s to 16s) to 0.3 (16s to 8s), which motivated full decoders (U-Net) and dilated backbones (DeepLab).
+VGG-16's fully connected layers become convolutions with the same weights: fc6 a $7 \times 7$ convolution with 4096 filters, fc7 a $1 \times 1$ convolution. The skips add class scores, not features: each finer stage is first reduced to $K$ channels by a $1 \times 1$ convolution. The ×2 upsamplings are transposed convolutions initialized to bilinear interpolation. On VOC 2011 val, the mIoU rises from 59.4 (32s) to 62.4 (16s) but only to 62.7 (8s): each finer skip helps less, which motivated full decoders (U-Net) and dilated backbones (DeepLab).
 
 </details>
 
