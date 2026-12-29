@@ -1093,7 +1093,7 @@ def plot_yolact(out: Path | None = None) -> None:
     """YOLACT in the layout of the paper's figure: prototype masks for the whole image, and
     mask coefficients for every detection, combined linearly and cropped to the box. The
     prototypes and the two assembled masks are computed from the synthetic scene."""
-    c = _Canvas(1250, 560)
+    c = _Canvas(1250, 620)
     rgb, inst = _scene_rgb()
     sem, _ = make_scene()
     yy, xx = torch.meshgrid(torch.arange(96.0), torch.arange(96.0), indexing="ij")
@@ -1126,19 +1126,34 @@ def plot_yolact(out: Path | None = None) -> None:
         c.text(x0 + 30, 117, f"proto {k + 1}", 8.5)
     c.text(745, 30, "k = 32 prototype masks, 138 × 138 (4 shown)", 9)
     c.arrow([(572, 75), (603, 75)])
-    # prediction head branch
-    c.box(500, 380, 140, 70, "prediction head", "on every level:\nclass, box,\nk coefficients")
-    for k in range(5):  # the prediction head runs on every level
+    # prediction head: one shared convolution, then three parallel ones; the same weights
+    # run on every FPN level
+    for k in range(5):
         c.ax.plot([387, 400], [170 + 45 * k] * 2, color="#2c2c2a", lw=1.4)
-    c.ax.plot([400, 400], [170, 350], color="#2c2c2a", lw=1.4)
-    c.arrow([(400, 350), (400, 380), (428, 380)])
-    c.box(650, 380, 80, 48, "NMS", color="gray")
-    c.arrow([(572, 380), (608, 380)])
+    c.ax.plot([400, 400], [170, 445], color="#2c2c2a", lw=1.4)
+    c.arrow([(400, 445), (418, 445)])
+    c.text(600, 352, "prediction head (same weights on every level)", 10, bold=True)
+    c.box(480, 445, 120, 50, "3×3 conv", "256, shared")
+    branches = [
+        (385, "class", "3 × 81"),
+        (445, "box", "3 × 4"),
+        (505, "coefficients", "3 × 32, tanh"),
+    ]
+    c.ax.plot([540, 560], [445, 445], color="#2c2c2a", lw=1.4)
+    c.ax.plot([560, 560], [385, 505], color="#2c2c2a", lw=1.4)
+    c.ax.plot([725, 725], [385, 505], color="#2c2c2a", lw=1.4)
+    for y, name, sub in branches:
+        c.box(640, y, 120, 46, name, sub, "coral")
+        c.arrow([(560, y), (578, y)])
+        c.ax.plot([700, 725], [y, y], color="#2c2c2a", lw=1.4)
+    c.text(640, 548, "per position: 3 anchors; 19,248 anchors in total", 9, color="#5F5E5A")
+    c.box(800, 445, 80, 48, "NMS", color="gray")
+    c.arrow([(725, 445), (758, 445)])
     for k, (name, (coef, _, _)) in enumerate(dets.items()):
         vec = " ".join(f"{v:g}".replace("-", "−") for v in coef)
-        c.text(700, 455 + 32 * k, f"{name}:  c = [{vec}]ᵀ", 9.5, ha="left")
+        c.text(870, 515 + 28 * k, f"{name}:  c = [{vec}]ᵀ", 9.5, ha="left")
     c.text(
-        700, 430, "coefficients of two detections (first 4 of 32):", 9, ha="left", color="#5F5E5A"
+        870, 490, "coefficients of two detections (first 4 of 32):", 9, ha="left", color="#5F5E5A"
     )
     # assembly
     c.box(
@@ -1151,7 +1166,7 @@ def plot_yolact(out: Path | None = None) -> None:
         "coral",
     )
     c.arrow([(890, 75), (1000, 75), (1000, 203)])
-    c.arrow([(690, 380), (1000, 380), (1000, 297)])
+    c.arrow([(842, 445), (1000, 445), (1000, 297)])
     stack = torch.stack(protos)  # (k, H, W)
     masks, colors = [], []
     for coef, (x1, y1, x2, y2), color in dets.values():
@@ -1165,7 +1180,7 @@ def plot_yolact(out: Path | None = None) -> None:
     c.text(1170, 335, "instance masks", 9)
     c.text(
         1000,
-        520,
+        595,
         "proto 1 covers both discs; the crop to the left disc's box keeps only that disc",
         9,
         color="#5F5E5A",
