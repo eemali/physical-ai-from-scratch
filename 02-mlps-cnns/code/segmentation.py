@@ -250,40 +250,37 @@ def plot_unet(out: Path | None = None) -> None:
 def plot_aspp(out: Path | None = None) -> None:
     import matplotlib.pyplot as plt
 
-    fig, ax = plt.subplots(figsize=(11, 4.6))
-    _box(
-        ax,
-        1.2,
-        2.5,
-        2.0,
-        1.0,
-        "backbone\noutput stride 16\n2048 × 32²",
-        fontsize=9.5,
-        fc="whitesmoke",
-        ec="gray",
-    )
+    fig, ax = plt.subplots(figsize=(12.5, 5.0))
+    grey = {"fc": "whitesmoke", "ec": "gray", "fontsize": 9.5}
+    _box(ax, 1.2, 2.5, 2.0, 1.0, "backbone\noutput stride 16\n2048 × 32²", **grey)
     branches = [
-        "1×1 conv",
-        "3×3 conv, dilation 6",
-        "3×3 conv, dilation 12",
-        "3×3 conv, dilation 18",
-        "image pooling:\nglobal average, 1×1 conv, upsample",
+        "1×1 conv\n256 × 32²",
+        "3×3 conv, dilation 6\n256 × 32²",
+        "3×3 conv, dilation 12\n256 × 32²",
+        "3×3 conv, dilation 18\n256 × 32²",
+        "image pooling: global average,\n1×1 conv, copy to every position\n256 × 32²",
     ]
-    ys = [4.4, 3.45, 2.5, 1.55, 0.5]
+    ys = [4.6, 3.55, 2.5, 1.45, 0.3]
     for text, y in zip(branches, ys, strict=True):
-        _box(ax, 4.6, y, 3.0, 0.7 if "\n" not in text else 0.85, text, fontsize=9.5)
+        _box(ax, 4.6, y, 3.0, 0.75 if text.count("\n") == 1 else 0.95, text, fontsize=9.5)
         _arrow(ax, 2.2, 2.5, 3.1, y)
-        _arrow(ax, 6.1, y, 7.0, 2.5)
-    _box(ax, 7.6, 2.5, 1.1, 1.0, "concat\n5 × 256", fc="mistyrose", ec="tab:red", fontsize=9.5)
-    _box(ax, 9.3, 2.5, 1.4, 1.0, "1×1 conv,\nthen\nclassifier", fontsize=9.5)
-    _box(ax, 11.0, 2.5, 1.3, 1.0, "upsample\n×16", fc="whitesmoke", ec="gray", fontsize=9.5)
-    _arrow(ax, 8.15, 2.5, 8.6, 2.5)
-    _arrow(ax, 10.0, 2.5, 10.35, 2.5)
+        _arrow(ax, 6.1, y, 6.9, 2.5)
+    steps = [
+        (7.5, "concat\n1280 × 32²\n(5 × 256)", {"fc": "mistyrose", "ec": "tab:red"}),
+        (9.05, "1×1 conv\n256 × 32²", {}),
+        (10.6, "classifier\n1×1 conv\nK × 32²", {}),
+        (12.15, "upsample ×16\nK × 512²", {"fc": "whitesmoke", "ec": "gray"}),
+    ]
+    for k, (x, text, style) in enumerate(steps):
+        _box(ax, x, 2.5, 1.2 if k == 0 else 1.3, 1.1, text, fontsize=9.5, **style)
+        if k:  # from the right side of the previous box to the left side of this one
+            prev = steps[k - 1][0] + (0.6 if k == 1 else 0.65)
+            _arrow(ax, prev + 0.03, 2.5, x - 0.65 - 0.03, 2.5)
     ax.text(
-        4.6, 5.15, "the same map seen at several scales", ha="center", fontsize=10.5, weight="bold"
+        4.6, 5.35, "the same map seen at several scales", ha="center", fontsize=10.5, weight="bold"
     )
-    ax.set_xlim(0, 11.8)
-    ax.set_ylim(0, 5.5)
+    ax.set_xlim(0, 12.9)
+    ax.set_ylim(-0.3, 5.7)
     ax.axis("off")
     _show_or_save(fig, out)
 
