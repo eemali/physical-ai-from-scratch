@@ -27,7 +27,7 @@
 
 In the figure, both discs get the same semantic label, so a robot could not tell them apart. Instance segmentation separates them but says nothing about sky and grass. Panoptic segmentation combines the two.
 
-**"Things" are countable objects; "stuff" is amorphous regions.**
+**"Things" are countable objects; "stuff" is amorphous (shapeless) regions.**
 
 Cars, people and cups are things, and each gets its own id. Road, sky and grass are stuff, labelled by class only. The distinction comes from the panoptic task.
 
