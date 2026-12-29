@@ -268,7 +268,7 @@ Layers 1 to 9 attend to 1/32, 1/16 and 1/8, three times over (256, 1,024 and 4,0
 
 **Masked attention lets each query look only at its own segment.**
 
-The previous layer's masks are resized to the layer's scale and thresholded at 0.5; tokens outside a query's mask get $-\infty$ before the softmax, so they receive zero weight. This is the main change from MaskFormer: training converges in about 50 epochs on COCO, and small objects are not drowned out by the rest of the image.
+The previous layer's masks are resized to the layer's scale and thresholded at 0.5; tokens outside a query's mask get $-\infty$ before the softmax, so they receive zero weight. This is the main change from MaskFormer: training converges in about 50 epochs on COCO, and a small object's few tokens are no longer outweighed by the many background tokens in the softmax.
 
 **Example:** at a 1/16 layer, a query for a disc attends to about 30 of the 1,024 tokens, those inside its mask, instead of all of them.
 
