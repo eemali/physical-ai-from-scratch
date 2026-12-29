@@ -2,9 +2,8 @@
 mask into its box and panoptic quality, written by hand in PyTorch, plus the figures of the note.
 
 Run the demo:    uv run python 02-mlps-cnns/code/segmentation.py
-Save figures:    add --save (writes seg-tasks.png, unet.png, fcn-32s.png, fcn-16s.png,
-                 fcn-8s.png, aspp.png, ce-vs-dice.png, mask-head.png, sam.png and miou.png
-                 to 02-mlps-cnns/assets/)
+Save figures:    add --save (writes seg-tasks.png, unet.png, fcn.png, aspp.png, ce-vs-dice.png,
+                 mask-head.png, sam.png and miou.png to 02-mlps-cnns/assets/)
 Run the tests:   uv run pytest 02-mlps-cnns
 """
 
@@ -249,9 +248,9 @@ def plot_unet(out: Path | None = None) -> None:
 
 
 def plot_fcn(version: str = "8s", out: Path | None = None) -> None:
-    """FCN-32s, FCN-16s or FCN-8s, block by block, with the output shape of every block for a
-    512x512 image and 21 classes. The encoder's box heights are proportional to the map size.
-    Drawn in pixel coordinates, y pointing down."""
+    """FCN-32s, FCN-16s or FCN-8s, or "all" three in one figure, block by block, with the output
+    shape of every block for a 512x512 image and 21 classes. The encoder's box heights are
+    proportional to the map size. Drawn in pixel coordinates, y pointing down."""
     import matplotlib.pyplot as plt
     from matplotlib.patches import Circle, FancyBboxPatch
 
@@ -262,9 +261,10 @@ def plot_fcn(version: str = "8s", out: Path | None = None) -> None:
         "purple": ("#EEEDFE", "#534AB7"),
         "coral": ("#FAECE7", "#993C1D"),
     }
-    height = {"32s": 330, "16s": 400, "8s": 470}[version]
-    fig, ax = plt.subplots(figsize=(10, 10 * height / 680))
-    ax.set_xlim(0, 680)
+    height = {"32s": 330, "16s": 400, "8s": 470, "all": 485}[version]
+    width = 820 if version == "all" else 680
+    fig, ax = plt.subplots(figsize=(10 * width / 680, 10 * height / 680))
+    ax.set_xlim(0, width)
     ax.set_ylim(height, 0)
     ax.axis("off")
 
@@ -304,8 +304,8 @@ def plot_fcn(version: str = "8s", out: Path | None = None) -> None:
         text(cx, cy, "+", bold=True)
 
     # Encoder
-    skips = {"32s": set(), "16s": {4}, "8s": {3, 4}}[version]
-    text(20, 18, f"FCN-{version}", bold=True, ha="left")
+    skips = {"32s": set(), "16s": {4}, "8s": {3, 4}, "all": {3, 4}}[version]
+    text(20, 18, "FCN" if version == "all" else f"FCN-{version}", bold=True, ha="left")
     text(80, 18, "Encoder: VGG-16 made fully convolutional (box height ∝ spatial size)", ha="left")
     names = [
         "input",
@@ -352,11 +352,11 @@ def plot_fcn(version: str = "8s", out: Path | None = None) -> None:
         text(547, 272, out_note[0], ha="right")
         text(547, 288, out_note[1], ha="right")
     else:
-        label = (
-            "one skip, from pool4"
-            if version == "16s"
-            else "upsample and add scores from finer stages"
-        )
+        label = {
+            "16s": "one skip, from pool4",
+            "8s": "upsample and add scores from finer stages",
+            "all": "each version stops at a different point",
+        }[version]
         text(20, 238, f"Decoder: {label}", ha="left")
         arrow(629, 212, 629, 256)
         block(629, 280, "×2 up", "21 × 32²", "coral")
@@ -382,9 +382,27 @@ def plot_fcn(version: str = "8s", out: Path | None = None) -> None:
             arrow(341, 364, 388, 364)
             arrow(404, 378, 404, 414)
             block(404, 438, "×8 up", "21 × 512²", "coral")
-            arrow(444, 438, 480, 438)
-            text(486, 430, out_note[0], ha="left")
-            text(486, 446, out_note[1], ha="left")
+            if version == "8s":
+                arrow(444, 438, 480, 438)
+                text(486, 430, out_note[0], ha="left")
+                text(486, 446, out_note[1], ha="left")
+            else:  # the exits of FCN-32s and FCN-16s, and the labels of all three
+                red = "#993C1D"
+                ax.plot([662, 760], [117, 117], color="#2c2c2a", lw=1.1)
+                arrow(760, 117, 760, 256)
+                block(760, 280, "×32 up", "21 × 512²", "coral")
+                text(760, 318, "FCN-32s output", bold=True, color=red)
+                arrow(517, 290, 592, 342)
+                block(629, 364, "×16 up", "21 × 512²", "coral")
+                text(629, 402, "FCN-16s output", bold=True, color=red)
+                text(452, 438, "FCN-8s output", bold=True, ha="left", color=red)
+                text(
+                    20,
+                    472,
+                    "Each output is 21 × 512² scores; a softmax per pixel gives "
+                    "a class for every pixel.",
+                    ha="left",
+                )
     _show_or_save(fig, out)
 
 
@@ -656,8 +674,7 @@ if __name__ == "__main__":
     if "--save" in sys.argv:
         plot_tasks(ASSETS / "seg-tasks.png")
         plot_unet(ASSETS / "unet.png")
-        for v in ("32s", "16s", "8s"):
-            plot_fcn(v, ASSETS / f"fcn-{v}.png")
+        plot_fcn("all", ASSETS / "fcn.png")
         plot_aspp(ASSETS / "aspp.png")
         plot_ce_vs_dice(ASSETS / "ce-vs-dice.png")
         plot_mask_head(ASSETS / "mask-head.png")
