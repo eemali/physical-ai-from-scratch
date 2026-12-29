@@ -2,8 +2,9 @@
 mask into its box and panoptic quality, written by hand in PyTorch, plus the figures of the note.
 
 Run the demo:    uv run python 02-mlps-cnns/code/segmentation.py
-Save figures:    add --save (writes seg-tasks.png, unet.png, fcn.png, aspp.png, ce-vs-dice.png,
-                 mask-head.png, sam.png and miou.png to 02-mlps-cnns/assets/)
+Save figures:    add --save (writes seg-tasks.png, unet.png, fcn-32s.png, fcn-16s.png,
+                 fcn-8s.png, aspp.png, ce-vs-dice.png, mask-head.png, sam.png and miou.png
+                 to 02-mlps-cnns/assets/)
 Run the tests:   uv run pytest 02-mlps-cnns
 """
 
@@ -247,120 +248,143 @@ def plot_unet(out: Path | None = None) -> None:
     _show_or_save(fig, out)
 
 
-def plot_fcn(out: Path | None = None) -> None:
-    """The shared VGG-16 encoder of FCN, then the decoders of FCN-32s, FCN-16s and FCN-8s, with
-    the output shape of every block for a 512x512 image and 21 classes."""
+def plot_fcn(version: str = "8s", out: Path | None = None) -> None:
+    """FCN-32s, FCN-16s or FCN-8s, block by block, with the output shape of every block for a
+    512x512 image and 21 classes. The encoder's box heights are proportional to the map size.
+    Drawn in pixel coordinates, y pointing down."""
     import matplotlib.pyplot as plt
-    from matplotlib.patches import Circle
+    from matplotlib.patches import Circle, FancyBboxPatch
 
-    fig, ax = plt.subplots(figsize=(13, 9.6))
-    grey = {"fc": "whitesmoke", "ec": "gray"}
-    skip = {"fc": "#d9f2ec", "ec": "#0f6e56"}
-    up = {"fc": "mistyrose", "ec": "tab:red"}
-
-    # Encoder, shown once.
-    ax.text(
-        0.0,
-        10.25,
-        "Encoder (shared): VGG-16 made fully convolutional",
-        fontsize=11.5,
-        weight="bold",
-    )
-    enc = [
-        ("input", "3 × 512²", grey),
-        ("conv1–2\n+ pools", "128 × 128²", {}),
-        ("conv3\n+ pool3", "256 × 64²", skip),
-        ("conv4\n+ pool4", "512 × 32²", skip),
-        ("conv5\n+ pool5", "512 × 16²", {}),
-        ("fc6: 7×7 conv\nfc7: 1×1 conv", "4096 × 16²", {}),
-        ("score:\n1×1 conv", "21 × 16²", up),
-    ]
-    for i, (name, shape, style) in enumerate(enc):
-        x = 0.9 + 1.85 * i
-        _box(ax, x, 9.4, 1.55, 0.95, f"{name}\n{shape}", fontsize=9.5, **style)
-        if i:
-            _arrow(ax, x - 1.85 + 0.8, 9.4, x - 0.8, 9.4)
-    ax.text(4.6, 8.65, "stride 8", ha="center", fontsize=9, color="#0f6e56")
-    ax.text(6.45, 8.65, "stride 16", ha="center", fontsize=9, color="#0f6e56")
-    ax.text(12.0, 8.65, "stride 32", ha="center", fontsize=9, color="tab:red")
-    ax.plot([-0.2, 13.2], [8.35, 8.35], color="gray", lw=0.8, ls=":")
-
-    def plus(x, y):
-        ax.add_patch(Circle((x, y), 0.2, fill=False, lw=1.2))
-        ax.text(x, y, "+", ha="center", va="center", fontsize=12)
-
-    def flow(y, label, items):
-        ax.text(-0.1, y + 0.55, label, fontsize=11, weight="bold")
-        for x, yy, text, style in items:
-            _box(ax, x, yy, 1.5, 0.7, text, fontsize=9.5, **style)
-
-    # FCN-32s
-    y = 7.3
-    flow(
-        y,
-        "FCN-32s: no skips (59.4 mIoU)",
-        [(0.9, y, "score\n21 × 16²", up), (3.3, y, "×32 up\n21 × 512²", up)],
-    )
-    _arrow(ax, 1.65, y, 2.55, y)
-
-    # FCN-16s
-    y, ys = 5.5, 4.55
-    flow(
-        y,
-        "FCN-16s: one skip, from pool4 (62.4 mIoU)",
-        [
-            (0.9, y, "score\n21 × 16²", up),
-            (3.3, y, "×2 up\n21 × 32²", up),
-            (0.9, ys, "pool4\n512 × 32²", skip),
-            (3.3, ys, "1×1 conv\n21 × 32²", skip),
-            (6.9, y, "×16 up\n21 × 512²", up),
-        ],
-    )
-    for yy in (y, ys):
-        _arrow(ax, 1.65, yy, 2.55, yy)
-    plus(5.0, y)
-    _arrow(ax, 4.05, y, 4.8, y)
-    _arrow(ax, 4.05, ys, 4.86, y - 0.14)
-    _arrow(ax, 5.2, y, 6.15, y)
-
-    # FCN-8s
-    y, ys4, ys3 = 3.2, 2.25, 1.3
-    flow(
-        y,
-        "FCN-8s: skips from pool4 and pool3 (62.7 mIoU)",
-        [
-            (0.9, y, "score\n21 × 16²", up),
-            (3.3, y, "×2 up\n21 × 32²", up),
-            (0.9, ys4, "pool4\n512 × 32²", skip),
-            (3.3, ys4, "1×1 conv\n21 × 32²", skip),
-            (6.9, y, "×2 up\n21 × 64²", up),
-            (0.9, ys3, "pool3\n256 × 64²", skip),
-            (6.9, ys3, "1×1 conv\n21 × 64²", skip),
-            (10.5, y, "×8 up\n21 × 512²", up),
-        ],
-    )
-    for yy in (y, ys4):
-        _arrow(ax, 1.65, yy, 2.55, yy)
-    plus(5.0, y)
-    _arrow(ax, 4.05, y, 4.8, y)
-    _arrow(ax, 4.05, ys4, 4.86, y - 0.14)
-    _arrow(ax, 5.2, y, 6.15, y)
-    _arrow(ax, 1.65, ys3, 6.15, ys3)
-    plus(8.6, y)
-    _arrow(ax, 7.65, y, 8.4, y)
-    _arrow(ax, 7.65, ys3, 8.46, y - 0.14)
-    _arrow(ax, 8.8, y, 9.75, y)
-    ax.text(
-        6.45,
-        0.45,
-        "Every skip is first reduced to the 21 class scores by a 1×1 conv, then added "
-        "to the upsampled coarser scores of the same size.",
-        ha="center",
-        fontsize=9.5,
-    )
-    ax.set_xlim(-0.3, 13.2)
-    ax.set_ylim(0.2, 10.6)
+    colors = {
+        "gray": ("#F1EFE8", "#5F5E5A"),
+        "blue": ("#E6F1FB", "#185FA5"),
+        "teal": ("#E1F5EE", "#0F6E56"),
+        "purple": ("#EEEDFE", "#534AB7"),
+        "coral": ("#FAECE7", "#993C1D"),
+    }
+    height = {"32s": 330, "16s": 400, "8s": 470}[version]
+    fig, ax = plt.subplots(figsize=(10, 10 * height / 680))
+    ax.set_xlim(0, 680)
+    ax.set_ylim(height, 0)
     ax.axis("off")
+
+    def rect(x, y, w, h, color):
+        fc, ec = colors[color]
+        ax.add_patch(
+            FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0,rounding_size=4", fc=fc, ec=ec, lw=1)
+        )
+
+    def text(x, y, s, bold=False, ha="center", color="#2c2c2a"):
+        ax.text(
+            x,
+            y,
+            s,
+            ha=ha,
+            va="center",
+            fontsize=10.5 if bold else 9.5,
+            weight="bold" if bold else "normal",
+            color=color,
+        )
+
+    def arrow(x0, y0, x1, y1):
+        ax.annotate(
+            "",
+            xy=(x1, y1),
+            xytext=(x0, y0),
+            arrowprops={"arrowstyle": "->", "lw": 1.1, "color": "#2c2c2a"},
+        )
+
+    def block(cx, cy, title, shape, color):
+        rect(cx - 40, cy - 22, 80, 44, color)
+        text(cx, cy - 8, title, bold=True)
+        text(cx, cy + 9, shape)
+
+    def plus(cx, cy):
+        ax.add_patch(Circle((cx, cy), 14, fill=False, lw=1.1, ec="#2c2c2a"))
+        text(cx, cy, "+", bold=True)
+
+    # Encoder
+    skips = {"32s": set(), "16s": {4}, "8s": {3, 4}}[version]
+    text(20, 18, f"FCN-{version}", bold=True, ha="left")
+    text(80, 18, "Encoder: VGG-16 made fully convolutional (box height ∝ spatial size)", ha="left")
+    names = [
+        "input",
+        "conv1\n+ pool1",
+        "conv2\n+ pool2",
+        "conv3\n+ pool3",
+        "conv4\n+ pool4",
+        "conv5\n+ pool5",
+        "fc6, fc7\nas conv",
+        "score\n1×1 conv",
+    ]
+    shapes = [
+        "3 × 512²",
+        "64 × 256²",
+        "128 × 128²",
+        "256 × 64²",
+        "512 × 32²",
+        "512 × 16²",
+        "4096 × 16²",
+        "21 × 16²",
+    ]
+    heights = [110, 92, 76, 62, 50, 40, 40, 40]
+    for i, (name, shape, h) in enumerate(zip(names, shapes, heights, strict=True)):
+        cx = 55 + 82 * i
+        color = ["gray", "blue", "blue", "blue", "blue", "blue", "purple", "coral"][i]
+        rect(cx - 33, 117 - h / 2, 66, h, "teal" if i in skips else color)
+        text(cx, 45, name)
+        text(cx, 190, shape)
+        if i:
+            arrow(cx - 82 + 33, 117, cx - 33, 117)
+    for i in sorted(skips):
+        text(55 + 82 * i, 206, f"stride {8 if i == 3 else 16}")
+    if version == "16s":
+        text(301, 206, "not used")
+    text(629, 206, "stride 32")
+
+    # Decoder
+    out_note = ("softmax per pixel:", "a class for every pixel")
+    if version == "32s":
+        text(20, 238, "Decoder: no skips, one upsampling step", ha="left")
+        arrow(629, 212, 629, 256)
+        block(629, 280, "×32 up", "21 × 512²", "coral")
+        arrow(589, 280, 553, 280)
+        text(547, 272, out_note[0], ha="right")
+        text(547, 288, out_note[1], ha="right")
+    else:
+        label = (
+            "one skip, from pool4"
+            if version == "16s"
+            else "upsample and add scores from finer stages"
+        )
+        text(20, 238, f"Decoder: {label}", ha="left")
+        arrow(629, 212, 629, 256)
+        block(629, 280, "×2 up", "21 × 32²", "coral")
+        arrow(383, 212, 383, 256)
+        block(383, 280, "1×1 conv", "21 × 32²", "teal")
+        plus(506, 280)
+        arrow(589, 280, 522, 280)
+        arrow(423, 280, 490, 280)
+        if version == "16s":
+            text(506, 310, "21 × 32²")
+            arrow(506, 316, 506, 340)
+            block(506, 364, "×16 up", "21 × 512²", "coral")
+            arrow(466, 364, 430, 364)
+            text(424, 356, out_note[0], ha="right")
+            text(424, 372, out_note[1], ha="right")
+        else:
+            arrow(506, 294, 506, 340)
+            block(506, 364, "×2 up", "21 × 64²", "coral")
+            arrow(301, 212, 301, 340)
+            block(301, 364, "1×1 conv", "21 × 64²", "teal")
+            plus(404, 364)
+            arrow(466, 364, 420, 364)
+            arrow(341, 364, 388, 364)
+            arrow(404, 378, 404, 414)
+            block(404, 438, "×8 up", "21 × 512²", "coral")
+            arrow(444, 438, 480, 438)
+            text(486, 430, out_note[0], ha="left")
+            text(486, 446, out_note[1], ha="left")
     _show_or_save(fig, out)
 
 
@@ -632,7 +656,8 @@ if __name__ == "__main__":
     if "--save" in sys.argv:
         plot_tasks(ASSETS / "seg-tasks.png")
         plot_unet(ASSETS / "unet.png")
-        plot_fcn(ASSETS / "fcn.png")
+        for v in ("32s", "16s", "8s"):
+            plot_fcn(v, ASSETS / f"fcn-{v}.png")
         plot_aspp(ASSETS / "aspp.png")
         plot_ce_vs_dice(ASSETS / "ce-vs-dice.png")
         plot_mask_head(ASSETS / "mask-head.png")
