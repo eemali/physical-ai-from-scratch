@@ -101,8 +101,7 @@ The five outputs are concatenated into 1280 channels, and a $1 \times 1$ convolu
 | DeepLabv3 | 2017 | Dilated backbone and ASPP | Not losing it: output stride 16 or 8 |
 | DeepLabv3+ | 2018 | A light decoder on top of DeepLabv3 | Dilation plus one stride-4 skip |
 
-<details markdown="1">
-<summary>FCN-32s, FCN-16s and FCN-8s, block by block</summary>
+#### FCN
 
 **FCN's three versions share the encoder and differ only in how many skips the decoder adds.**
 
@@ -120,10 +119,7 @@ Each row of fc6's $4096 \times 25{,}088$ weight matrix is reshaped into one $512
 
 The skips add class scores, not features: each finer stage is first reduced to $K$ channels by a $1 \times 1$ convolution. The ×2 upsamplings are transposed convolutions initialized to bilinear interpolation. On VOC 2011 val, the mIoU rises from 59.4 (32s) to 62.4 (16s) but only to 62.7 (8s): each finer skip helps less, which motivated full decoders (U-Net) and dilated backbones (DeepLab).
 
-</details>
-
-<details markdown="1">
-<summary>U-Net, block by block</summary>
+#### U-Net
 
 **U-Net copies each encoder map to the decoder level of the same size.**
 
@@ -141,10 +137,7 @@ Each $3 \times 3$ convolution trims 1 pixel per side, so a $572 \times 572$ inpu
 
 **Example:** U-Net has about 31 million parameters (31,031,810 in the code; padding does not change the count). It was trained on about 30 microscopy images, with heavy augmentation. U-Net is still the default for medical images, and a U-Net is the denoising network of many image diffusion models.
 
-</details>
-
-<details markdown="1">
-<summary>SegNet, block by block</summary>
+#### SegNet
 
 **SegNet's decoder upsamples with the encoder's max-pooling indices instead of copying feature maps.**
 
@@ -163,10 +156,7 @@ Each $3 \times 3$ convolution trims 1 pixel per side, so a $572 \times 572$ inpu
 | Upsampling | Transposed convolution | Transposed convolution | Max unpooling, no parameters |
 | Memory for the skips | Small | Large | Very small |
 
-</details>
-
-<details markdown="1">
-<summary>DeepLabv3 and DeepLabv3+, block by block</summary>
+#### DeepLabv3 and DeepLabv3+
 
 **DeepLabv3+ combines DeepLab's context with U-Net's sharp boundaries.**
 
@@ -178,8 +168,6 @@ Each $3 \times 3$ convolution trims 1 pixel per side, so a $572 \times 572$ inpu
 
 **The stride-4 features are reduced to 48 channels first,** so that their 256 channels of low-level detail do not outweigh the 256 channels of context from the encoder.
 
-</details>
-
 ### 4. Instance segmentation
 
 **Instance segmentation gives one mask per detected object; the methods differ in how the masks are produced.**
@@ -190,8 +178,7 @@ Each $3 \times 3$ convolution trims 1 pixel per side, so a $572 \times 572$ inpu
 | YOLACT | 2019 | Whole-image prototype masks, combined with coefficients for each detection | Yes, for cropping | Real time |
 | SOLO | 2020 | One mask channel for each grid cell that holds an object's centre | No | No boxes and no crops |
 
-<details markdown="1">
-<summary>Mask R-CNN, block by block</summary>
+#### Mask R-CNN
 
 **Mask R-CNN adds a mask branch to Faster R-CNN.**
 
@@ -220,10 +207,7 @@ A softmax across classes at every pixel would make the mask branch also decide t
 
 The box already gives the position and size, so the mask only describes the shape inside it. It is cheap to predict for 100 detections, but the boundaries of large objects are coarse after resizing.
 
-</details>
-
-<details markdown="1">
-<summary>YOLACT, block by block</summary>
+#### YOLACT
 
 **YOLACT builds every mask from the same small set of whole-image prototype masks.**
 
@@ -245,8 +229,6 @@ The box already gives the position and size, so the mask only describes the shap
 **Why it is fast:** the prototypes are computed once per image, and a detection's own mask information is just its 32 coefficients, predicted with its box. Its mask then costs only one weighted sum of the prototypes, with no network per box as in Mask R-CNN. YOLACT runs at about 30 frames per second, at a mask AP of 29.8 against about 36 for Mask R-CNN.
 
 **In practice:** the YOLO segmentation models (YOLOv5-seg, YOLOv8-seg and later) use the same design: 32 prototypes, 32 mask coefficients per detection, and a crop to the box.
-
-</details>
 
 ### 5. Transformer and promptable segmentation
 
