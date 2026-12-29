@@ -137,6 +137,29 @@ The encoder maps carry the exact edges; the decoder maps carry the context of wh
 
 **Example:** the original U-Net has about 31 million parameters (31,031,810 in the code, with padded convolutions and transposed-convolution upsampling). It was trained on about 30 microscopy images, with heavy augmentation. U-Net is still the default for medical images, and a U-Net is the denoising network of many image diffusion models.
 
+<details markdown="1">
+<summary>U-Net as in the paper, block by block</summary>
+
+**The original U-Net uses unpadded convolutions, so its output is smaller than its input.**
+
+![U-Net as in the paper: a 572 by 572 input tile, unpadded 3 by 3 convolutions, cropped skips, and a 388 by 388 output with 2 classes](../assets/unet-paper.png)
+
+| | In the paper | In the padded version above and in the code |
+| --- | --- | --- |
+| $3 \times 3$ convolutions | No padding: each trims 1 pixel per side | Padding 1: the size is kept |
+| Input → output | $572 \times 572$ → $388 \times 388$ | $256 \times 256$ → $256 \times 256$ |
+| Skips | Encoder map cropped to the decoder's size, e.g. $568 \to 392$ at the top level | Same size, no cropping |
+| Upsampling | $2 \times 2$ transposed convolution, stride 2: size doubles, channels halve | The same |
+| Batch norm | None | Usually added |
+
+The network has 23 convolution layers: 10 in the encoder, and 4 up-convolutions, 8 convolutions and the final $1 \times 1$ in the decoder.
+
+**Overlap-tile strategy:** because the output is smaller than the input, large images are segmented tile by tile. Each $388 \times 388$ output tile needs a $572 \times 572$ input tile around it, and at the image border, the missing context is filled by mirroring the image.
+
+**Weighted loss:** the pixels on the thin borders between touching cells get a large weight in the cross-entropy, so the network learns to separate touching objects.
+
+</details>
+
 **DeepLabv3+ combines DeepLab's context with U-Net's sharp boundaries.**
 
 The backbone runs at output stride 16 with ASPP on top. The decoder upsamples the ASPP output by 4, concatenates the backbone's stride-4 features (reduced by a $1 \times 1$ convolution), refines them with two $3 \times 3$ convolutions, and upsamples by 4 again.
