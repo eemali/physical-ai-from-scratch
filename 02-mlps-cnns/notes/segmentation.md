@@ -143,6 +143,28 @@ Each $3 \times 3$ convolution trims 1 pixel per side, so a $572 \times 572$ inpu
 
 </details>
 
+<details markdown="1">
+<summary>SegNet, block by block</summary>
+
+**SegNet's decoder upsamples with the encoder's max-pooling indices instead of copying feature maps.**
+
+![SegNet: a VGG-16 encoder, a mirrored decoder that unpools with the stored max-pooling indices, and a 4 by 4 example of pooling and unpooling](../assets/segnet.png)
+
+**Encoder:** the 13 convolution layers of VGG-16, each a $3 \times 3$ convolution with batch norm and ReLU. Each of the 5 stages ends with $2 \times 2$ max pooling with stride 2, which also stores where each maximum came from. Dropping VGG-16's fully connected layers cuts the encoder from 134 million to 14.7 million parameters.
+
+**Decoder:** a mirror of the encoder. Each stage unpools with the indices of the matching encoder stage, which gives a sparse map with each value at its maximum's position and zeros elsewhere; $3 \times 3$ convolutions then fill in the zeros. A per-pixel softmax classifier ends the network.
+
+**Only the indices travel across:** 2 bits per $2 \times 2$ window, instead of whole feature maps. This keeps memory low at inference, which was SegNet's goal for road scenes, and the unpooling itself has no parameters.
+
+| | FCN | U-Net | SegNet |
+| --- | --- | --- | --- |
+| What crosses from encoder to decoder | Class scores of pool3 and pool4 | Whole feature maps | Max-pooling indices |
+| Combined by | Addition | Concatenation | Unpooling at the stored positions |
+| Upsampling | Transposed convolution | Transposed convolution | Max unpooling, no parameters |
+| Memory for the skips | Small | Large | Very small |
+
+</details>
+
 **DeepLabv3+ combines DeepLab's context with U-Net's sharp boundaries.**
 
 The backbone runs at output stride 16 with ASPP on top. The decoder upsamples the ASPP output by 4, concatenates the backbone's stride-4 features (reduced by a $1 \times 1$ convolution), refines them with two $3 \times 3$ convolutions, and upsamples by 4 again.
