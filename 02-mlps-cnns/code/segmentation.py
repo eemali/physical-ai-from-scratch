@@ -2,7 +2,7 @@
 mask into its box and panoptic quality, written by hand in PyTorch, plus the figures of the note.
 
 Run the demo:    uv run python 02-mlps-cnns/code/segmentation.py
-Save figures:    add --save (writes seg-tasks.png, unet-paper.png, fcn.png, aspp.png,
+Save figures:    add --save (writes seg-tasks.png, unet-paper.png, segnet.png, fcn.png, aspp.png,
                  ce-vs-dice.png, mask-head.png, sam.png and miou.png to 02-mlps-cnns/assets/)
 Run the tests:   uv run pytest 02-mlps-cnns
 """
@@ -372,6 +372,204 @@ def plot_unet_paper(out: Path | None = None) -> None:
         fontsize=9,
         va="center",
         color="#5F5E5A",
+    )
+    _show_or_save(fig, out)
+
+
+def plot_segnet(out: Path | None = None) -> None:
+    """SegNet: the VGG-16 encoder, a mirrored decoder that upsamples with the stored max-pooling
+    indices, and a small example of max pooling and unpooling. Each bar is one layer's output:
+    its height grows with the map size (square root), its width with the channels. Shapes are
+    for a 512x512 image. Drawn in pixel coordinates, y pointing down."""
+    import matplotlib.pyplot as plt
+    from matplotlib.patches import Rectangle
+
+    blue, green, red, yellow = (
+        ("#E6F1FB", "#185FA5"),
+        ("#E1F5EE", "#0F6E56"),
+        ("#FAECE7", "#993C1D"),
+        ("#FAEEDA", "#854F0B"),
+    )
+    width_of = {64: 12, 128: 16, 256: 20, 512: 24, 21: 12}
+    cy = 330
+    fig, ax = plt.subplots(figsize=(14, 8.2))
+    ax.set_xlim(0, 1300)
+    ax.set_ylim(830, 80)
+    ax.axis("off")
+
+    def h(size):
+        return 9.2 * size**0.5
+
+    def bar(x, ch, size, color):
+        fc, ec = color
+        w = width_of[ch]
+        ax.add_patch(Rectangle((x, cy - h(size) / 2), w, h(size), fc=fc, ec=ec, lw=1))
+        return x + w
+
+    def label(x, size, s):
+        ax.text(x, cy + h(size) / 2 + 8, s, ha="center", va="top", fontsize=8.5)
+
+    from matplotlib.colors import ListedColormap
+
+    sem, _ = make_scene()
+    image_cmap = ListedColormap(["#cfe8fc", "#cdebc0", "#7a7a7a", "#a0522d"])
+    label_cmap = ListedColormap(["#cfe8fc", "#cdebc0", "tab:blue", "tab:orange"])
+    ax.imshow(sem, cmap=image_cmap, extent=(30, 150, cy + 60, cy - 60), interpolation="nearest")
+    ax.text(90, cy + 72, "input image", ha="center", va="top", fontsize=9)
+    ax.annotate(
+        "",
+        xy=(176, cy),
+        xytext=(154, cy),
+        arrowprops={"arrowstyle": "-|>", "color": "#2c2c2a", "lw": 1.4},
+    )
+
+    stages = [(2, 64, 512), (2, 128, 256), (3, 256, 128), (3, 512, 64), (3, 512, 32)]
+    x = 180
+    pools = []
+    for n, ch, size in stages:
+        x0 = x
+        for _ in range(n):
+            x = bar(x, ch, size, blue) + 4
+        label((x0 + x) / 2, size, f"{ch} × {size}²")
+        x += 2
+        pools.append((x, width_of[ch], size // 2))
+        x = bar(x, ch, size // 2, green) + 20
+    enc_end = x - 20
+    dec = [  # (size after unpooling, channels of the convolutions)
+        (32, [512, 512, 512]),
+        (64, [512, 512, 256]),
+        (128, [256, 256, 128]),
+        (256, [128, 64]),
+        (512, [64, 64]),
+    ]
+    ups = []
+    in_ch = 512
+    dec_start = x
+    for size, chs in dec:
+        ups.append((x, width_of[in_ch]))
+        x = bar(x, in_ch, size, red) + 6
+        x0 = x
+        for ch in chs:
+            x = bar(x, ch, size, blue) + 4
+        label((x0 + x) / 2, size, f"{chs[-1]} × {size}²")
+        in_ch = chs[-1]
+        x += 16
+    end = bar(x, 21, 512, yellow)
+    ax.annotate(
+        "",
+        xy=(end + 34, cy),
+        xytext=(end + 8, cy),
+        arrowprops={"arrowstyle": "-|>", "color": "#2c2c2a", "lw": 1.4},
+    )
+    ax.imshow(
+        sem,
+        cmap=label_cmap,
+        extent=(end + 38, end + 158, cy + 60, cy - 60),
+        interpolation="nearest",
+    )
+    ax.text(end + 98, cy + 72, "segmentation", ha="center", va="top", fontsize=9)
+    y_names = cy + h(512) / 2 + 46
+    ax.text((180 + enc_end) / 2, y_names, "Encoder", ha="center", fontsize=12, weight="bold")
+    ax.text((dec_start + end) / 2, y_names, "Decoder", ha="center", fontsize=12, weight="bold")
+
+    # Pooling indices: up from each pooling layer, across, and down into the matching
+    # unpooling layer; the outermost pair runs highest
+    for k, ((px, pw, psize), (ux, uw)) in enumerate(zip(pools, reversed(ups), strict=True)):
+        usize = dec[4 - k][0]
+        y = 112 + 24 * k
+        x0, x1 = px + pw / 2, ux + uw / 2
+        ax.plot([x0, x0, x1], [cy - h(psize) / 2 - 3, y, y], color="#0F6E56", lw=2)
+        ax.annotate(
+            "",
+            xy=(x1, cy - h(usize) / 2 - 3),
+            xytext=(x1, y - 1),
+            arrowprops={
+                "arrowstyle": "-|>",
+                "color": "#0F6E56",
+                "lw": 2,
+                "shrinkA": 0,
+                "shrinkB": 0,
+                "mutation_scale": 14,
+            },
+        )
+    ax.text(
+        (pools[0][0] + ups[-1][0]) / 2,
+        102,
+        "pooling indices",
+        ha="center",
+        fontsize=10,
+        color="#0F6E56",
+        weight="bold",
+    )
+    ax.set_xlim(0, end + 175)
+
+    # Legend
+    items = [
+        (blue, "conv 3×3 + batch norm + ReLU"),
+        (green, "max pool 2×2: keeps the indices"),
+        (red, "max unpool with those indices"),
+        (yellow, "classifier"),
+    ]
+    for k, (color, text) in enumerate(items):
+        x0 = 40 + 290 * k
+        ax.add_patch(Rectangle((x0, 520), 14, 14, fc=color[0], ec=color[1]))
+        ax.text(x0 + 22, 527, text, va="center", fontsize=9.5)
+
+    # Example: max pooling keeps where each maximum was; unpooling puts values back there
+    ax.text(
+        40, 580, "Example: a 4 × 4 map, max pooling and unpooling", fontsize=10.5, weight="bold"
+    )
+    grid = [[1, 3, 2, 1], [4, 2, 0, 1], [0, 1, 5, 2], [2, 1, 3, 0]]
+    cell = 34
+
+    def draw(x0, y0, values, marks=()):
+        for i, row in enumerate(values):
+            for j, v in enumerate(row):
+                fc = "#E1F5EE" if (i, j) in marks else "white"
+                ax.add_patch(
+                    Rectangle((x0 + j * cell, y0 + i * cell), cell, cell, fc=fc, ec="#5F5E5A", lw=1)
+                )
+                ax.text(
+                    x0 + (j + 0.5) * cell,
+                    y0 + (i + 0.5) * cell,
+                    str(v),
+                    ha="center",
+                    va="center",
+                    fontsize=10,
+                )
+        n = len(values)
+        if n == 4:
+            ax.plot([x0 + 2 * cell] * 2, [y0, y0 + 4 * cell], color="#2c2c2a", lw=2)
+            ax.plot([x0, x0 + 4 * cell], [y0 + 2 * cell] * 2, color="#2c2c2a", lw=2)
+
+    maxima = {(1, 0), (0, 2), (3, 0), (2, 2)}
+    draw(40, 610, grid, maxima)
+    ax.text(40 + 2 * cell, 760, "encoder map: maxima marked", ha="center", fontsize=9)
+    ax.annotate(
+        "",
+        xy=(260, 678),
+        xytext=(190, 678),
+        arrowprops={"arrowstyle": "-|>", "color": "#0F6E56", "lw": 1.6},
+    )
+    ax.text(225, 665, "pool", ha="center", fontsize=9)
+    draw(270, 644, [[4, 2], [2, 5]])
+    ax.text(270 + cell, 728, "pooled values", ha="center", fontsize=9)
+    ax.text(270 + cell, 744, "+ where each max was", ha="center", fontsize=9, color="#0F6E56")
+    ax.text(420, 678, "…  decoder  …", ha="center", va="center", fontsize=9, color="#5F5E5A")
+    draw(490, 644, [[6, 3], [1, 7]])
+    ax.text(490 + cell, 728, "decoder map", ha="center", fontsize=9)
+    ax.annotate(
+        "",
+        xy=(630, 678),
+        xytext=(560, 678),
+        arrowprops={"arrowstyle": "-|>", "color": "#993C1D", "lw": 1.6},
+    )
+    ax.text(595, 665, "unpool", ha="center", fontsize=9)
+    unpooled = [[0, 0, 3, 0], [6, 0, 0, 0], [0, 0, 7, 0], [1, 0, 0, 0]]
+    draw(640, 610, unpooled, maxima)
+    ax.text(640 + 2 * cell, 760, "each value back at its max's position", ha="center", fontsize=9)
+    ax.text(
+        640 + 2 * cell, 776, "zeros elsewhere: convolutions fill them in", ha="center", fontsize=9
     )
     _show_or_save(fig, out)
 
@@ -803,6 +1001,7 @@ if __name__ == "__main__":
     if "--save" in sys.argv:
         plot_tasks(ASSETS / "seg-tasks.png")
         plot_unet_paper(ASSETS / "unet-paper.png")
+        plot_segnet(ASSETS / "segnet.png")
         plot_fcn("all", ASSETS / "fcn.png")
         plot_aspp(ASSETS / "aspp.png")
         plot_ce_vs_dice(ASSETS / "ce-vs-dice.png")
