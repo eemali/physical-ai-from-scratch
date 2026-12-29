@@ -33,7 +33,14 @@ Cars, people and cups are things, and each gets its own id. Road, sky and grass 
 
 **The core difficulty: recognizing a region needs context, which needs low resolution, but its boundary needs high resolution.**
 
-A classification backbone downsamples by 32 to see the whole object, so a $512 \times 512$ image gives a $16 \times 16$ map. Every segmentation network is a way to get both: the building blocks of section 2 recover the resolution, and sections 3 to 5 combine them into networks.
+A classification backbone halves the resolution five times, which gives each feature a receptive field large enough to see a whole object and its surroundings. But a $512 \times 512$ image then becomes a $16 \times 16$ map, in which each cell covers a $32 \times 32$ block of pixels. A class predicted per cell can only say "this block is mostly car". It can't say where inside the block the car's edge lies, so the boundaries come out blocky.
+
+| Need | Requires | Plain backbone gives |
+| --- | --- | --- |
+| What the region is | Context: a large receptive field | Yes, from downsampling by 32 |
+| Where its boundary is | Resolution: features at or near pixel level | No, one value per $32 \times 32$ block |
+
+Segmentation networks get both. Section 2 gives the building blocks: upsampling and skip connections recover the lost resolution, and dilated convolutions avoid losing it. Sections 3 to 5 combine these blocks into networks.
 
 ### 2. Building blocks
 
