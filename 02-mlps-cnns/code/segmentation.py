@@ -3,7 +3,7 @@ mask into its box and panoptic quality, written by hand in PyTorch, plus the fig
 
 Run the demo:    uv run python 02-mlps-cnns/code/segmentation.py
 Save figures:    add --save (writes seg-tasks.png, unet-paper.png, segnet.png, deeplab.png, fcn.png,
-                 aspp.png, ce-vs-dice.png, mask-rcnn.png, yolact.png, solo.png, sam.png and miou.png
+                 aspp.png, ce-vs-dice.png, mask-rcnn.png, yolact.png, sam.png and miou.png
                  to 02-mlps-cnns/assets/)
 Run the tests:   uv run pytest 02-mlps-cnns
 """
@@ -1123,7 +1123,7 @@ def plot_yolact(out: Path | None = None) -> None:
     for k, p in enumerate(protos):
         x0 = 610 + 70 * k
         c.image(p, x0, 45, x0 + 60, 105, cmap="viridis", vmin=0, vmax=1)
-        c.text(x0 + 30, 117, f"P{k + 1}", 8.5)
+        c.text(x0 + 30, 117, f"proto {k + 1}", 8.5)
     c.text(745, 30, "k = 32 prototype masks, 138 × 138 (4 shown)", 9)
     c.arrow([(572, 75), (603, 75)])
     # prediction head branch
@@ -1141,7 +1141,15 @@ def plot_yolact(out: Path | None = None) -> None:
         700, 430, "coefficients of two detections (first 4 of 32):", 9, ha="left", color="#5F5E5A"
     )
     # assembly
-    c.box(1000, 250, 190, 90, "assembly", "M = σ(P c)\ncrop to the box\nthreshold 0.5", "coral")
+    c.box(
+        1000,
+        250,
+        190,
+        90,
+        "assembly",
+        "M = σ(Σⱼ cⱼ · proto ⱼ)\ncrop to the box\nthreshold 0.5",
+        "coral",
+    )
     c.arrow([(890, 75), (1000, 75), (1000, 203)])
     c.arrow([(690, 380), (1000, 380), (1000, 297)])
     stack = torch.stack(protos)  # (k, H, W)
@@ -1158,82 +1166,10 @@ def plot_yolact(out: Path | None = None) -> None:
     c.text(
         1000,
         520,
-        "P1 covers both discs; the crop to the left disc's box keeps only that disc",
+        "proto 1 covers both discs; the crop to the left disc's box keeps only that disc",
         9,
         color="#5F5E5A",
     )
-    c.save(out)
-
-
-def plot_solo(out: Path | None = None) -> None:
-    """SOLO in the layout of the paper's figure: an S x S grid, a category branch with one class
-    per cell, and a mask branch with one mask channel per cell; the cell that holds an object's
-    centre predicts its class and its mask."""
-    from matplotlib.patches import Rectangle
-
-    c = _Canvas(1200, 520)
-    rgb, inst = _scene_rgb()
-    S, size = 5, 96
-    objects = {}  # instance id -> (row, col, colour)
-    palette = {1: (0.12, 0.47, 0.71), 2: (0.58, 0.40, 0.74), 3: (1.0, 0.5, 0.05)}
-    for k in (1, 2, 3):
-        ys, xs = torch.nonzero(inst == k, as_tuple=True)
-        row, col = int(ys.float().mean() * S / size), int(xs.float().mean() * S / size)
-        objects[k] = (row, col, palette[k], ys.float().mean(), xs.float().mean())
-    # image with grid
-    x0, y0, side = 30, 120, 250
-    c.image(rgb, x0, y0, x0 + side, y0 + side)
-    cell = side / S
-    for i in range(S + 1):
-        c.ax.plot([x0 + i * cell] * 2, [y0, y0 + side], color="white", lw=1.2)
-        c.ax.plot([x0, x0 + side], [y0 + i * cell] * 2, color="white", lw=1.2)
-    for row, col, color, cy, cx in objects.values():
-        c.ax.add_patch(
-            Rectangle((x0 + col * cell, y0 + row * cell), cell, cell, fill=False, ec=color, lw=2.5)
-        )
-        c.ax.plot(x0 + cx * side / size, y0 + cy * side / size, "o", color="black", ms=4)
-    c.text(x0 + side / 2, 95, f"image divided into an S × S grid (S = {S})", 9.5)
-    c.text(x0 + side / 2, y0 + side + 18, "dot: object centre; its cell is responsible", 9)
-    # category branch
-    gx, gy, g = 430, 70, 140
-    gc = g / S
-    for i in range(S):
-        for j in range(S):
-            fc = "white"
-            for row, col, color, _, _ in objects.values():
-                if (i, j) == (row, col):
-                    fc = color
-            c.ax.add_patch(Rectangle((gx + j * gc, gy + i * gc), gc, gc, fc=fc, ec="#5F5E5A"))
-    c.text(gx + g / 2, gy - 18, "category branch: S × S × C", 10, bold=True)
-    c.text(gx + g / 2, gy + g + 16, "a class for every cell", 9)
-    c.arrow([(285, 200), (420, 140)])
-    # mask branch
-    mx, my = 430, 290
-    for d in range(6, -1, -1):
-        c.ax.add_patch(
-            Rectangle((mx + 6 * d, my + 6 * d), 130, 130, fc="#E6F1FB", ec="#185FA5", lw=1)
-        )
-    c.text(mx + 85, my - 18, "mask branch: H × W × S²", 10, bold=True)
-    c.text(mx + 85, my + 190, f"one mask channel per cell ({S * S} channels)", 9)
-    c.arrow([(285, 300), (420, 350)])
-    # selected channels
-    for n, (k, (row, col, color, _, _)) in enumerate(objects.items()):
-        y = 110 + 130 * n
-        ch = row * S + col
-        c.image((inst == k).float(), 720, y, 820, y + 100, cmap="Greys", vmin=0, vmax=1)
-        c.ax.add_patch(Rectangle((720, y), 100, 100, fill=False, ec=color, lw=2.5))
-        c.text(835, y + 35, f"cell (i, j) = ({row}, {col})", 9.5, ha="left")
-        c.text(835, y + 60, f"→ channel k = i·S + j = {ch}", 9.5, ha="left")
-        name = "square" if k == 3 else "disc"
-        c.text(835, y + 85, f"class from that cell: {name}", 9.5, ha="left", color="#5F5E5A")
-        c.arrow([(605, 380), (712, y + 50)], dashed=True)
-    # output
-    masks = [inst == k for k in objects]
-    colors = [v[2] for v in objects.values()]
-    c.image(_overlay(rgb, masks, colors), 1050, 200, 1180, 330)
-    c.text(1115, 345, "instance masks", 9)
-    c.text(1115, 362, "(after NMS)", 9)
-    c.arrow([(1010, 265), (1045, 265)])
     c.save(out)
 
 
@@ -1404,6 +1340,5 @@ if __name__ == "__main__":
         plot_ce_vs_dice(ASSETS / "ce-vs-dice.png")
         plot_mask_rcnn(ASSETS / "mask-rcnn.png")
         plot_yolact(ASSETS / "yolact.png")
-        plot_solo(ASSETS / "solo.png")
         plot_sam(ASSETS / "sam.png")
         plot_miou(ASSETS / "miou.png")
