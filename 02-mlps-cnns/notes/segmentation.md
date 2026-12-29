@@ -165,9 +165,20 @@ Each $3 \times 3$ convolution trims 1 pixel per side, so a $572 \times 572$ inpu
 
 </details>
 
+<details markdown="1">
+<summary>DeepLabv3 and DeepLabv3+, block by block</summary>
+
 **DeepLabv3+ combines DeepLab's context with U-Net's sharp boundaries.**
 
-The backbone runs at output stride 16 with ASPP on top. The decoder upsamples the ASPP output by 4, concatenates the backbone's stride-4 features (reduced by a $1 \times 1$ convolution), refines them with two $3 \times 3$ convolutions, and upsamples by 4 again.
+![DeepLabv3 and DeepLabv3+: an encoder of a dilated backbone and ASPP, and a decoder that adds stride-4 features; DeepLabv3 stops after the encoder](../assets/deeplab.png)
+
+**DeepLabv3 is the encoder alone:** a backbone whose last stage is dilated to keep output stride 16, then ASPP and a $1 \times 1$ convolution, as in section 2. Its $32 \times 32$ scores are upsampled by 16 in one step, which blurs boundaries and thin structures.
+
+**DeepLabv3+ adds a light decoder:** it upsamples the encoder output by 4, concatenates the backbone's stride-4 features, refines them with two $3 \times 3$ convolutions, and upsamples by 4 again. The stride-4 features bring back the detail that output stride 16 lost.
+
+**The stride-4 features are reduced to 48 channels first,** so that their 256 channels of low-level detail do not outweigh the 256 channels of context from the encoder.
+
+</details>
 
 ### 4. Instance segmentation
 
