@@ -3,7 +3,7 @@ mask into its box and panoptic quality, written by hand in PyTorch, plus the fig
 
 Run the demo:    uv run python 02-mlps-cnns/code/segmentation.py
 Save figures:    add --save (writes seg-tasks.png, unet-paper.png, segnet.png, deeplab.png, fcn.png,
-                 aspp.png, ce-vs-dice.png, mask-head.png, sam.png and miou.png
+                 aspp.png, ce-vs-dice.png, mask-rcnn.png, yolact.png, solo.png, sam.png and miou.png
                  to 02-mlps-cnns/assets/)
 Run the tests:   uv run pytest 02-mlps-cnns
 """
@@ -941,46 +941,300 @@ def plot_ce_vs_dice(out: Path | None = None) -> None:
     _show_or_save(fig, out)
 
 
-def plot_mask_head(out: Path | None = None) -> None:
-    import matplotlib.pyplot as plt
+class _Canvas:
+    """A blank figure drawn in pixel coordinates (y pointing down), with rounded boxes,
+    arrows along a path, and images, for the paper-style architecture figures."""
 
-    fig, axes = plt.subplots(1, 2, figsize=(12.5, 4.4), gridspec_kw={"width_ratios": [2.3, 1]})
-    ax = axes[0]
-    steps = [
-        ("RoIAlign\n256 × 14 × 14", "whitesmoke", "gray"),
-        ("4 × (3×3 conv,\nReLU)\n256 × 14 × 14", "lavender", "slateblue"),
-        ("transposed conv\n×2\n256 × 28 × 28", "lavender", "slateblue"),
-        ("1×1 conv\nK × 28 × 28\none mask per class", "mistyrose", "tab:red"),
-    ]
-    w, gap = 1.75, 0.65
-    for i, (text, fc, ec) in enumerate(steps):
-        x = 1.0 + (w + gap) * i
-        _box(ax, x, 2.0, w, 1.1, text, fc=fc, ec=ec, fontsize=9.5)
-        if i:  # from the right side of the previous box to the left side of this one
-            _arrow(ax, x - w / 2 - gap + 0.04, 2.0, x - w / 2 - 0.04, 2.0, lw=1.6)
-    ax.text(
-        4.6,
-        0.8,
-        "keep the mask of the class from the box head; sigmoid; "
-        "training loss: per-pixel BCE on that mask only",
-        ha="center",
-        fontsize=9.5,
+    colors = {
+        "gray": ("#F1EFE8", "#5F5E5A"),
+        "blue": ("#E6F1FB", "#185FA5"),
+        "teal": ("#E1F5EE", "#0F6E56"),
+        "purple": ("#EEEDFE", "#534AB7"),
+        "coral": ("#FAECE7", "#993C1D"),
+        "amber": ("#FAEEDA", "#854F0B"),
+    }
+
+    def __init__(self, width, height, fig_width=14):
+        import matplotlib.pyplot as plt
+
+        self.fig, self.ax = plt.subplots(figsize=(fig_width, fig_width * height / width))
+        self.ax.set_xlim(0, width)
+        self.ax.set_ylim(height, 0)
+        self.ax.axis("off")
+
+    def box(self, cx, cy, w, h, title, sub="", color="blue"):
+        from matplotlib.patches import FancyBboxPatch
+
+        fc, ec = self.colors[color]
+        self.ax.add_patch(
+            FancyBboxPatch(
+                (cx - w / 2, cy - h / 2),
+                w,
+                h,
+                boxstyle="round,pad=0,rounding_size=5",
+                fc=fc,
+                ec=ec,
+                lw=1,
+            )
+        )
+        if sub:
+            n = sub.count("\n") + 1
+            self.ax.text(
+                cx, cy - 7 * n, title, ha="center", va="center", fontsize=9.5, weight="bold"
+            )
+            self.ax.text(cx, cy + 9, sub, ha="center", va="center", fontsize=9)
+        else:
+            self.ax.text(cx, cy, title, ha="center", va="center", fontsize=9.5)
+
+    def arrow(self, points, color="#2c2c2a", dashed=False):
+        xs, ys = zip(*points, strict=True)
+        ls = "--" if dashed else "-"
+        if len(points) > 2:
+            self.ax.plot(xs[:-1], ys[:-1], color=color, lw=1.4, ls=ls)
+        self.ax.annotate(
+            "",
+            xy=points[-1],
+            xytext=points[-2],
+            arrowprops={
+                "arrowstyle": "-|>",
+                "color": color,
+                "lw": 1.4,
+                "shrinkA": 0,
+                "shrinkB": 0,
+                "mutation_scale": 12,
+                "linestyle": ls,
+            },
+        )
+
+    def text(self, x, y, s, size=9, bold=False, ha="center", color="#2c2c2a", va="center"):
+        self.ax.text(
+            x, y, s, ha=ha, va=va, fontsize=size, weight="bold" if bold else "normal", color=color
+        )
+
+    def image(self, data, x0, y0, x1, y1, **kw):
+        self.ax.imshow(data, extent=(x0, x1, y1, y0), interpolation="nearest", **kw)
+
+    def save(self, out):
+        _show_or_save(self.fig, out)
+
+
+def _scene_rgb():
+    """The synthetic scene of plot_tasks as an RGB image, and its instance map."""
+    sem, inst = make_scene()
+    palette = torch.tensor(
+        [[0.81, 0.91, 0.99], [0.80, 0.92, 0.75], [0.48, 0.48, 0.48], [0.63, 0.32, 0.18]]
     )
-    ax.set_xlim(0, 9.3)
-    ax.set_ylim(0.4, 3.0)
-    ax.axis("off")
+    return palette[sem], inst
+
+
+def _overlay(rgb, masks, colors):
+    out = rgb.clone()
+    for m, c in zip(masks, colors, strict=True):
+        out[m] = 0.35 * out[m] + 0.65 * torch.tensor(c)
+    return out
+
+
+def plot_mask_rcnn(out: Path | None = None) -> None:
+    """Mask R-CNN's heads on a ResNet-FPN backbone, in the layout of the paper's figure: the box
+    head and the mask head on RoIAlign crops, and the mask pasted into its box."""
+    from matplotlib.patches import Rectangle
+
+    c = _Canvas(1150, 400)
+    c.box(80, 200, 130, 70, "FPN features", "+ one proposal\n(box from the RPN)", "gray")
+    # box head
+    c.text(330, 40, "Box head", 11, bold=True)
+    c.box(250, 110, 110, 56, "RoIAlign", "256 × 7 × 7", "teal")
+    c.box(390, 110, 90, 56, "fc", "1024")
+    c.box(510, 110, 90, 56, "fc", "1024")
+    c.box(660, 75, 130, 48, "class", "K + 1 scores", "coral")
+    c.box(660, 145, 130, 48, "box offsets", "4K", "coral")
+    c.arrow([(145, 185), (170, 110), (193, 110)])
+    c.arrow([(307, 110), (343, 110)])
+    c.arrow([(437, 110), (463, 110)])
+    c.arrow([(557, 100), (593, 80)])
+    c.arrow([(557, 120), (593, 140)])
+    # mask head
+    c.text(330, 240, "Mask head", 11, bold=True)
+    c.box(250, 310, 110, 56, "RoIAlign", "256 × 14 × 14", "teal")
+    c.box(400, 310, 130, 56, "4 × conv 3×3", "256 × 14 × 14")
+    c.box(560, 310, 130, 56, "transposed conv", "256 × 28 × 28")
+    c.box(720, 310, 130, 56, "conv 1×1", "K × 28 × 28", "coral")
+    c.arrow([(145, 215), (170, 310), (193, 310)])
+    c.arrow([(307, 310), (333, 310)])
+    c.arrow([(467, 310), (493, 310)])
+    c.arrow([(627, 310), (653, 310)])
+    c.arrow([(725, 100), (800, 100), (800, 250)], dashed=True)
+    c.text(808, 175, "predicted\nclass picks\none mask", 8.5, ha="left", color="#5F5E5A")
+    c.box(860, 310, 100, 56, "sigmoid,", "resize to box,\nthreshold 0.5", "gray")
+    c.arrow([(787, 310), (808, 310)])
+    c.arrow([(912, 310), (942, 310)])
+    rgb, inst = _scene_rgb()
     yy, xx = torch.meshgrid(torch.arange(28.0), torch.arange(28.0), indexing="ij")
-    small = ((yy - 13.5) ** 2 + (xx - 13.5) ** 2 <= 12**2).float()
-    box = (20, 14, 70, 54)
-    pasted = paste_mask(small, box, 64, 80)
-    axes[1].imshow(pasted, cmap="Blues", interpolation="nearest")
-    x1, y1, x2, y2 = box
-    axes[1].add_patch(
-        plt.Rectangle((x1 - 0.5, y1 - 0.5), x2 - x1, y2 - y1, fill=False, ec="tab:red", lw=1.5)
+    small = ((yy - 13.5) ** 2 + (xx - 13.5) ** 2 <= 13.4**2).float()
+    box = (8, 38, 37, 67)  # around the left disc, in pixels of the 96x96 scene
+    mask = paste_mask(small, box, 96, 96)
+    c.image(_overlay(rgb, [mask], [(0.12, 0.47, 0.71)]), 950, 220, 1130, 400)
+    s = 180 / 96
+    c.ax.add_patch(
+        Rectangle(
+            (950 + box[0] * s, 220 + box[1] * s),
+            (box[2] - box[0]) * s,
+            (box[3] - box[1]) * s,
+            fill=False,
+            ec="tab:red",
+            lw=1.5,
+        )
     )
-    axes[1].set_title("28×28 mask resized into its 50×40 box", fontsize=10)
-    axes[1].axis("off")
-    _show_or_save(fig, out)
+    c.text(1040, 205, "mask pasted into its box", 9)
+    c.save(out)
+
+
+def plot_yolact(out: Path | None = None) -> None:
+    """YOLACT in the layout of the paper's figure: prototype masks for the whole image, and
+    mask coefficients for every detection, combined linearly and cropped to the box. The
+    prototypes and the two assembled masks are computed from the synthetic scene."""
+    c = _Canvas(1250, 560)
+    rgb, inst = _scene_rgb()
+    sem, _ = make_scene()
+    yy, xx = torch.meshgrid(torch.arange(96.0), torch.arange(96.0), indexing="ij")
+    protos = [
+        (sem == 2).float(),  # both discs
+        (sem == 3).float(),  # the square
+        (sem == 0).float(),  # the sky
+        xx / 95,  # a left-to-right ramp
+    ]
+    dets = {  # coefficients and box (x1, y1, x2, y2) of two detections
+        "left disc": ([1.0, -1.0, -1.0, 0.0], (8, 38, 37, 67), (0.12, 0.47, 0.71)),
+        "square": ([-1.0, 1.0, -1.0, 0.0], (65, 29, 89, 59), (1.0, 0.5, 0.05)),
+    }
+
+    c.image(rgb, 20, 200, 140, 320)
+    c.text(80, 335, "image 550 × 550", 9)
+    c.box(215, 260, 110, 110, "backbone", "ResNet-101", "purple")
+    c.arrow([(142, 260), (158, 260)])
+    levels = ["P3  69²", "P4  35²", "P5  18²", "P6  9²", "P7  5²"]
+    for k, name in enumerate(levels):
+        c.box(345, 170 + 45 * k, 80, 34, name, color="teal")
+    c.text(345, 140, "FPN", 10, bold=True)
+    c.arrow([(272, 260), (303, 260)])
+    # protonet branch
+    c.box(500, 75, 140, 56, "Protonet", "FCN on P3, ×2 up", "blue")
+    c.arrow([(387, 170), (415, 170), (415, 75), (428, 75)])
+    for k, p in enumerate(protos):
+        x0 = 610 + 70 * k
+        c.image(p, x0, 45, x0 + 60, 105, cmap="viridis", vmin=0, vmax=1)
+        c.text(x0 + 30, 117, f"P{k + 1}", 8.5)
+    c.text(745, 30, "k = 32 prototype masks, 138 × 138 (4 shown)", 9)
+    c.arrow([(572, 75), (603, 75)])
+    # prediction head branch
+    c.box(500, 380, 140, 70, "prediction head", "on every level:\nclass, box,\nk coefficients")
+    for k in range(5):  # the prediction head runs on every level
+        c.ax.plot([387, 400], [170 + 45 * k] * 2, color="#2c2c2a", lw=1.4)
+    c.ax.plot([400, 400], [170, 350], color="#2c2c2a", lw=1.4)
+    c.arrow([(400, 350), (400, 380), (428, 380)])
+    c.box(650, 380, 80, 48, "NMS", color="gray")
+    c.arrow([(572, 380), (608, 380)])
+    for k, (name, (coef, _, _)) in enumerate(dets.items()):
+        vec = " ".join(f"{v:g}".replace("-", "−") for v in coef)
+        c.text(700, 455 + 32 * k, f"{name}:  c = [{vec}]ᵀ", 9.5, ha="left")
+    c.text(
+        700, 430, "coefficients of two detections (first 4 of 32):", 9, ha="left", color="#5F5E5A"
+    )
+    # assembly
+    c.box(1000, 250, 190, 90, "assembly", "M = σ(P c)\ncrop to the box\nthreshold 0.5", "coral")
+    c.arrow([(890, 75), (1000, 75), (1000, 203)])
+    c.arrow([(690, 380), (1000, 380), (1000, 297)])
+    stack = torch.stack(protos)  # (k, H, W)
+    masks, colors = [], []
+    for coef, (x1, y1, x2, y2), color in dets.values():
+        logit = 8 * torch.einsum("k,khw->hw", torch.tensor(coef), stack) - 4
+        m = torch.zeros(96, 96, dtype=torch.bool)
+        m[y1:y2, x1:x2] = torch.sigmoid(logit)[y1:y2, x1:x2] > 0.5
+        masks.append(m)
+        colors.append(color)
+    c.image(_overlay(rgb, masks, colors), 1110, 200, 1230, 320)
+    c.arrow([(1097, 250), (1108, 250)])
+    c.text(1170, 335, "instance masks", 9)
+    c.text(
+        1000,
+        520,
+        "P1 covers both discs; the crop to the left disc's box keeps only that disc",
+        9,
+        color="#5F5E5A",
+    )
+    c.save(out)
+
+
+def plot_solo(out: Path | None = None) -> None:
+    """SOLO in the layout of the paper's figure: an S x S grid, a category branch with one class
+    per cell, and a mask branch with one mask channel per cell; the cell that holds an object's
+    centre predicts its class and its mask."""
+    from matplotlib.patches import Rectangle
+
+    c = _Canvas(1200, 520)
+    rgb, inst = _scene_rgb()
+    S, size = 5, 96
+    objects = {}  # instance id -> (row, col, colour)
+    palette = {1: (0.12, 0.47, 0.71), 2: (0.58, 0.40, 0.74), 3: (1.0, 0.5, 0.05)}
+    for k in (1, 2, 3):
+        ys, xs = torch.nonzero(inst == k, as_tuple=True)
+        row, col = int(ys.float().mean() * S / size), int(xs.float().mean() * S / size)
+        objects[k] = (row, col, palette[k], ys.float().mean(), xs.float().mean())
+    # image with grid
+    x0, y0, side = 30, 120, 250
+    c.image(rgb, x0, y0, x0 + side, y0 + side)
+    cell = side / S
+    for i in range(S + 1):
+        c.ax.plot([x0 + i * cell] * 2, [y0, y0 + side], color="white", lw=1.2)
+        c.ax.plot([x0, x0 + side], [y0 + i * cell] * 2, color="white", lw=1.2)
+    for row, col, color, cy, cx in objects.values():
+        c.ax.add_patch(
+            Rectangle((x0 + col * cell, y0 + row * cell), cell, cell, fill=False, ec=color, lw=2.5)
+        )
+        c.ax.plot(x0 + cx * side / size, y0 + cy * side / size, "o", color="black", ms=4)
+    c.text(x0 + side / 2, 95, f"image divided into an S × S grid (S = {S})", 9.5)
+    c.text(x0 + side / 2, y0 + side + 18, "dot: object centre; its cell is responsible", 9)
+    # category branch
+    gx, gy, g = 430, 70, 140
+    gc = g / S
+    for i in range(S):
+        for j in range(S):
+            fc = "white"
+            for row, col, color, _, _ in objects.values():
+                if (i, j) == (row, col):
+                    fc = color
+            c.ax.add_patch(Rectangle((gx + j * gc, gy + i * gc), gc, gc, fc=fc, ec="#5F5E5A"))
+    c.text(gx + g / 2, gy - 18, "category branch: S × S × C", 10, bold=True)
+    c.text(gx + g / 2, gy + g + 16, "a class for every cell", 9)
+    c.arrow([(285, 200), (420, 140)])
+    # mask branch
+    mx, my = 430, 290
+    for d in range(6, -1, -1):
+        c.ax.add_patch(
+            Rectangle((mx + 6 * d, my + 6 * d), 130, 130, fc="#E6F1FB", ec="#185FA5", lw=1)
+        )
+    c.text(mx + 85, my - 18, "mask branch: H × W × S²", 10, bold=True)
+    c.text(mx + 85, my + 190, f"one mask channel per cell ({S * S} channels)", 9)
+    c.arrow([(285, 300), (420, 350)])
+    # selected channels
+    for n, (k, (row, col, color, _, _)) in enumerate(objects.items()):
+        y = 110 + 130 * n
+        ch = row * S + col
+        c.image((inst == k).float(), 720, y, 820, y + 100, cmap="Greys", vmin=0, vmax=1)
+        c.ax.add_patch(Rectangle((720, y), 100, 100, fill=False, ec=color, lw=2.5))
+        c.text(835, y + 35, f"cell (i, j) = ({row}, {col})", 9.5, ha="left")
+        c.text(835, y + 60, f"→ channel k = i·S + j = {ch}", 9.5, ha="left")
+        name = "square" if k == 3 else "disc"
+        c.text(835, y + 85, f"class from that cell: {name}", 9.5, ha="left", color="#5F5E5A")
+        c.arrow([(605, 380), (712, y + 50)], dashed=True)
+    # output
+    masks = [inst == k for k in objects]
+    colors = [v[2] for v in objects.values()]
+    c.image(_overlay(rgb, masks, colors), 1050, 200, 1180, 330)
+    c.text(1115, 345, "instance masks", 9)
+    c.text(1115, 362, "(after NMS)", 9)
+    c.arrow([(1010, 265), (1045, 265)])
+    c.save(out)
 
 
 def plot_sam(out: Path | None = None) -> None:
@@ -1148,6 +1402,8 @@ if __name__ == "__main__":
         plot_fcn("all", ASSETS / "fcn.png")
         plot_aspp(ASSETS / "aspp.png")
         plot_ce_vs_dice(ASSETS / "ce-vs-dice.png")
-        plot_mask_head(ASSETS / "mask-head.png")
+        plot_mask_rcnn(ASSETS / "mask-rcnn.png")
+        plot_yolact(ASSETS / "yolact.png")
+        plot_solo(ASSETS / "solo.png")
         plot_sam(ASSETS / "sam.png")
         plot_miou(ASSETS / "miou.png")
