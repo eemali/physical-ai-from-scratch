@@ -242,7 +242,7 @@ The box already gives the position and size, so the mask only describes the shap
 
 **Example:** in the figure, proto 1 covers both discs, proto 2 the square and proto 3 the sky. The left disc's coefficients $[1 \ {-1} \ {-1} \ 0]^\top$ add proto 1 and subtract protos 2 and 3, which leaves both discs; the crop to the left disc's box keeps only that disc.
 
-**Why it is fast:** the prototypes are computed once per image, and each detection adds only 32 numbers and one weighted sum, with no network per box as in Mask R-CNN. YOLACT runs at about 30 frames per second, at a mask AP of 29.8 against about 36 for Mask R-CNN.
+**Why it is fast:** the prototypes are computed once per image, and a detection's own mask information is just its 32 coefficients, predicted with its box. Its mask then costs only one weighted sum of the prototypes, with no network per box as in Mask R-CNN. YOLACT runs at about 30 frames per second, at a mask AP of 29.8 against about 36 for Mask R-CNN.
 
 **In practice:** the YOLO segmentation models (YOLOv5-seg, YOLOv8-seg and later) use the same design: 32 prototypes, 32 mask coefficients per detection, and a crop to the box.
 
