@@ -75,13 +75,15 @@ Segmentation networks get both. Section 2 gives the building blocks: upsampling 
 
 Each branch is a convolution with 256 filters, so each outputs $256 \times 32 \times 32$ for a $512 \times 512$ image:
 
-| Branch | Region covered in the image (output stride 16) | Good for |
+| Branch | Extra region each branch adds (output stride 16) | Good for |
 | --- | --- | --- |
-| $1 \times 1$ convolution | One position: 16 pixels, plus the backbone's own receptive field | Small objects, local detail |
+| $1 \times 1$ convolution | None: one position, a $16 \times 16$ block | Small objects, local detail |
 | $3 \times 3$, dilation 6 | 13 positions: about 208 pixels | Medium objects |
 | $3 \times 3$, dilation 12 | 25 positions: about 400 pixels | Large objects |
 | $3 \times 3$, dilation 18 | 37 positions: about 592 pixels | Very large objects and their surroundings |
 | Image pooling | The whole image | Global context, such as the type of scene |
+
+Each position already carries the backbone's receptive field of hundreds of pixels; the branches add their reach on top of it.
 
 The five outputs are concatenated into 1280 channels, and a $1 \times 1$ convolution mixes them back to 256: this is where the network learns which scales matter at each position.
 
