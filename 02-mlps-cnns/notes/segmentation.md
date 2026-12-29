@@ -203,7 +203,7 @@ Each $3 \times 3$ convolution trims 1 pixel per side, so a $572 \times 572$ inpu
 | 2. RPN | Proposals from anchors | About 1,000 boxes |
 | 3. Box head | RoIAlign to $7 \times 7$, then class scores and box offsets | $K + 1$ scores and $4K$ offsets per box |
 | 4. Mask branch | RoIAlign to $14 \times 14$, then a small fully convolutional network | $K$ masks of $28 \times 28$ per box |
-| 5. Paste | The mask of the predicted class is resized to its box and thresholded at 0.5 | One full-image mask per object |
+| 5. Paste | The mask of the predicted class is resized to its box, thresholded at 0.5, and placed at the box's position in an empty image | One binary mask of the image's size per detection: the object inside its box, zeros elsewhere |
 
 | | Training | Inference |
 | --- | --- | --- |
