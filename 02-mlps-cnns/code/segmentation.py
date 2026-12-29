@@ -2,8 +2,9 @@
 mask into its box and panoptic quality, written by hand in PyTorch, plus the figures of the note.
 
 Run the demo:    uv run python 02-mlps-cnns/code/segmentation.py
-Save figures:    add --save (writes seg-tasks.png, unet-paper.png, segnet.png, fcn.png, aspp.png,
-                 ce-vs-dice.png, mask-head.png, sam.png and miou.png to 02-mlps-cnns/assets/)
+Save figures:    add --save (writes seg-tasks.png, unet-paper.png, segnet.png, deeplab.png, fcn.png,
+                 aspp.png, ce-vs-dice.png, mask-head.png, sam.png and miou.png
+                 to 02-mlps-cnns/assets/)
 Run the tests:   uv run pytest 02-mlps-cnns
 """
 
@@ -574,6 +575,147 @@ def plot_segnet(out: Path | None = None) -> None:
     _show_or_save(fig, out)
 
 
+def plot_deeplab(out: Path | None = None) -> None:
+    """DeepLabv3 and DeepLabv3+ in the layout of the DeepLabv3+ paper: an encoder (dilated
+    backbone and ASPP) and a light decoder that adds stride-4 features. DeepLabv3 stops after
+    the encoder and upsamples by 16. Shapes for a 512x512 image with a ResNet backbone. Drawn in
+    pixel coordinates, y pointing down."""
+    import matplotlib.pyplot as plt
+    from matplotlib.colors import ListedColormap
+    from matplotlib.patches import FancyBboxPatch, Rectangle
+
+    colors = {
+        "gray": ("#F1EFE8", "#5F5E5A"),
+        "blue": ("#E6F1FB", "#185FA5"),
+        "teal": ("#E1F5EE", "#0F6E56"),
+        "purple": ("#EEEDFE", "#534AB7"),
+        "coral": ("#FAECE7", "#993C1D"),
+    }
+    fig, ax = plt.subplots(figsize=(14, 8.4))
+    ax.set_xlim(0, 1160)
+    ax.set_ylim(700, 0)
+    ax.axis("off")
+
+    def box(cx, cy, w, h, title, shape="", color="blue"):
+        fc, ec = colors[color]
+        ax.add_patch(
+            FancyBboxPatch(
+                (cx - w / 2, cy - h / 2),
+                w,
+                h,
+                boxstyle="round,pad=0,rounding_size=5",
+                fc=fc,
+                ec=ec,
+                lw=1,
+            )
+        )
+        if shape:
+            ax.text(cx, cy - 8, title, ha="center", va="center", fontsize=9.5, weight="bold")
+            ax.text(cx, cy + 10, shape, ha="center", va="center", fontsize=9)
+        else:
+            ax.text(cx, cy, title, ha="center", va="center", fontsize=9.5)
+
+    def arrow(points, color="#2c2c2a"):
+        xs, ys = zip(*points, strict=True)
+        if len(points) > 2:
+            ax.plot(xs[:-1], ys[:-1], color=color, lw=1.4)
+        ax.annotate(
+            "",
+            xy=points[-1],
+            xytext=points[-2],
+            arrowprops={
+                "arrowstyle": "-|>",
+                "color": color,
+                "lw": 1.4,
+                "shrinkA": 0,
+                "shrinkB": 0,
+                "mutation_scale": 12,
+            },
+        )
+
+    def region(x0, y0, x1, y1, name):
+        ax.add_patch(
+            Rectangle((x0, y0), x1 - x0, y1 - y0, fill=False, ec="#888780", lw=1.2, ls="--")
+        )
+        ax.text(x0 + 10, y0 + 16, name, fontsize=12, weight="bold")
+
+    sem, _ = make_scene()
+    image_cmap = ListedColormap(["#cfe8fc", "#cdebc0", "#7a7a7a", "#a0522d"])
+    label_cmap = ListedColormap(["#cfe8fc", "#cdebc0", "tab:blue", "tab:orange"])
+
+    # Encoder
+    region(20, 30, 1140, 330, "Encoder (DeepLabv3)")
+    ax.imshow(sem, cmap=image_cmap, extent=(40, 140, 220, 120), interpolation="nearest")
+    ax.text(90, 228, "3 × 512²", ha="center", va="top", fontsize=9)
+    box(255, 170, 170, 110, "", color="purple")
+    ax.text(255, 133, "backbone (ResNet)", ha="center", va="center", fontsize=9.5, weight="bold")
+    ax.text(255, 168, "last stage dilated:\noutput stride 16", ha="center", va="center", fontsize=9)
+    ax.text(255, 205, "2048 × 32²", ha="center", va="center", fontsize=9)
+    arrow([(144, 170), (168, 170)])
+    branches = [
+        "1×1 conv",
+        "3×3 conv, rate 6",
+        "3×3 conv, rate 12",
+        "3×3 conv, rate 18",
+        "image pooling",
+    ]
+    ys = [70, 120, 170, 220, 270]
+    for text, y in zip(branches, ys, strict=True):
+        box(500, y, 150, 36, text)
+        arrow([(342, 170), (380, 170), (380, y), (423, y)])
+        arrow([(577, y), (615, y), (615, 170), (643, 170)])
+    ax.text(
+        500, 300, "ASPP: each branch 256 × 32²", ha="center", va="top", fontsize=9, color="#185FA5"
+    )
+    box(690, 170, 90, 56, "concat", "1280 × 32²", "teal")
+    box(815, 170, 100, 56, "1×1 conv", "256 × 32²")
+    arrow([(737, 170), (763, 170)])
+    box(1010, 140, 190, 56, "classifier, ×16 up", "K × 512²", "coral")
+    arrow([(867, 160), (913, 145)])
+    ax.text(
+        1010,
+        180,
+        "DeepLabv3 output",
+        ha="center",
+        va="top",
+        fontsize=10,
+        weight="bold",
+        color="#993C1D",
+    )
+
+    # Decoder
+    region(20, 360, 1140, 680, "Decoder (added in DeepLabv3+)")
+    arrow([(815, 200), (815, 420), (570, 420)])
+    box(510, 420, 120, 56, "upsample ×4", "256 × 128²", "coral")
+    arrow([(255, 228), (255, 490)])
+    ax.text(
+        265, 425, "low-level features\n(stride 4)\n256 × 128²", fontsize=9, va="center", ha="left"
+    )
+    box(255, 520, 130, 56, "1×1 conv", "48 × 128²")
+    box(510, 520, 100, 56, "concat", "304 × 128²", "teal")
+    arrow([(322, 520), (458, 520)])
+    arrow([(510, 450), (510, 490)])
+    box(680, 520, 140, 56, "2 × 3×3 conv", "256 × 128²")
+    arrow([(562, 520), (608, 520)])
+    box(850, 520, 120, 56, "classifier", "K × 128²")
+    arrow([(752, 520), (788, 520)])
+    box(850, 620, 120, 56, "upsample ×4", "K × 512²", "coral")
+    arrow([(850, 550), (850, 590)])
+    ax.imshow(sem, cmap=label_cmap, extent=(990, 1090, 670, 570), interpolation="nearest")
+    arrow([(912, 620), (985, 620)])
+    ax.text(
+        1040,
+        560,
+        "DeepLabv3+ output",
+        ha="center",
+        va="bottom",
+        fontsize=10,
+        weight="bold",
+        color="#993C1D",
+    )
+    _show_or_save(fig, out)
+
+
 def plot_fcn(version: str = "8s", out: Path | None = None) -> None:
     """FCN-32s, FCN-16s or FCN-8s, or "all" three in one figure, block by block, with the output
     shape of every block for a 512x512 image and 21 classes. The encoder's box heights are
@@ -1002,6 +1144,7 @@ if __name__ == "__main__":
         plot_tasks(ASSETS / "seg-tasks.png")
         plot_unet_paper(ASSETS / "unet-paper.png")
         plot_segnet(ASSETS / "segnet.png")
+        plot_deeplab(ASSETS / "deeplab.png")
         plot_fcn("all", ASSETS / "fcn.png")
         plot_aspp(ASSETS / "aspp.png")
         plot_ce_vs_dice(ASSETS / "ce-vs-dice.png")
