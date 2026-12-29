@@ -229,28 +229,22 @@ The box already gives the position and size, so the mask only describes the shap
 
 ![YOLACT: a protonet gives prototype masks for the whole image, a prediction head gives mask coefficients for every detection, and each mask is the combination of the prototypes, cropped to its box](../assets/yolact.png)
 
-**Two parallel branches:** the protonet, a small fully convolutional network on P3, outputs $k = 32$ prototype masks of $138 \times 138$ for a $550 \times 550$ image. The prediction head, on every FPN level, outputs for each anchor a class, a box and $k$ mask coefficients.
+| Step | Operation | Output for a $550 \times 550$ image |
+| --- | --- | --- |
+| 1. Backbone and FPN | ResNet-101 with a feature pyramid | Levels P3 to P7, 256 channels, from $69 \times 69$ down to $5 \times 5$ |
+| 2. Protonet | A small fully convolutional network on P3, upsampled ×2 | $k = 32$ prototype masks of $138 \times 138$, shared by all detections |
+| 3. Prediction head | On every level, for each of 3 anchors per position: class scores, box offsets and $k$ mask coefficients | 19,248 anchors, each with 81 scores, 4 offsets and 32 coefficients |
+| 4. NMS | Removes duplicates and keeps the best | At most 100 detections, each with 32 coefficients |
+| 5. Assembly | Each detection's mask is a weighted sum of the prototypes, then a sigmoid | One $138 \times 138$ mask per detection |
+| 6. Crop and threshold | Zero outside the detection's box, upsample to the image, threshold at 0.5 | One binary $550 \times 550$ mask per detection |
 
-**Assembly is one matrix product:** for a detection with coefficients $\mathbf{c}$, the mask is $M = \sigma(P \mathbf{c})$, where $P$ holds the prototypes as columns, one row per pixel. It is then cropped to the detection's box and thresholded at 0.5.
+**Each mask is a weighted sum of the prototypes:** $M = \sigma\left(\sum_{j=1}^{k} c_j \text{proto}_j\right)$, where $c_j$ is the detection's $j$-th coefficient, between −1 and 1, so a prototype can be added or subtracted.
 
-**The crop separates instances that share prototypes:** in the figure, P1 responds to both discs; the crop to the left disc's box keeps only that disc.
+**Example:** in the figure, proto 1 covers both discs, proto 2 the square and proto 3 the sky. The left disc's coefficients $[1 \ {-1} \ {-1} \ 0]^\top$ add proto 1 and subtract protos 2 and 3, which leaves both discs; the crop to the left disc's box keeps only that disc.
 
-**Why it is fast:** no network runs per detection; the prototypes are computed once per image, and each detection adds only $k$ numbers and one matrix product. YOLACT runs at about 30 frames per second, at a lower mask AP than Mask R-CNN.
+**Why it is fast:** the prototypes are computed once per image, and each detection adds only 32 numbers and one weighted sum, with no network per box as in Mask R-CNN. YOLACT runs at about 30 frames per second, at a mask AP of 29.8 against about 36 for Mask R-CNN.
 
-</details>
-
-<details markdown="1">
-<summary>SOLO, block by block</summary>
-
-**SOLO assigns each object to the grid cell that holds its centre, and that cell predicts its class and its mask.**
-
-![SOLO: the image divided into an S by S grid; the cell that holds an object's centre gives its class in the category branch and its mask in the mask branch](../assets/solo.png)
-
-**Two branches:** the category branch outputs $S \times S \times C$ class scores, one set per cell; the mask branch outputs $H \times W \times S^2$ masks, one channel per cell. Cell $(i, j)$ owns mask channel $k = i \cdot S + j$.
-
-**No boxes are needed:** the cell gives the object's identity, so neither anchors, boxes nor crops are used. Each FPN level uses its own grid size $S$, from fine for small objects to coarse for large ones.
-
-**Training and inference:** masks are trained with a Dice loss, because most of each channel is background. At inference, cells with a confident class keep their masks, and NMS on the masks removes duplicates from neighbouring cells; SOLOv2 replaces it with a faster Matrix NMS.
+**In practice:** the YOLO segmentation models (YOLOv5-seg, YOLOv8-seg and later) use the same design: 32 prototypes, 32 mask coefficients per detection, and a crop to the box.
 
 </details>
 
