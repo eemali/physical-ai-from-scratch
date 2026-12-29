@@ -3,8 +3,8 @@ mask into its box and panoptic quality, written by hand in PyTorch, plus the fig
 
 Run the demo:    uv run python 02-mlps-cnns/code/segmentation.py
 Save figures:    add --save (writes seg-tasks.png, unet-paper.png, segnet.png, deeplab.png, fcn.png,
-                 aspp.png, ce-vs-dice.png, mask-rcnn.png, yolact.png, sam.png and miou.png
-                 to 02-mlps-cnns/assets/)
+                 aspp.png, ce-vs-dice.png, mask-rcnn.png, yolact.png, mask2former.png,
+                 sam.png, grounded-sam.png and miou.png to 02-mlps-cnns/assets/)
 Run the tests:   uv run pytest 02-mlps-cnns
 """
 
@@ -1188,60 +1188,190 @@ def plot_yolact(out: Path | None = None) -> None:
     c.save(out)
 
 
-def plot_sam(out: Path | None = None) -> None:
-    import matplotlib.pyplot as plt
+def plot_mask2former(out: Path | None = None) -> None:
+    """Mask2Former in the layout of the paper's figure: a backbone, a pixel decoder that gives
+    multi-scale features and per-pixel embeddings, and a transformer decoder whose queries each
+    predict a class and a mask. Shapes for a 512x512 image."""
+    from matplotlib.patches import Circle
 
-    fig, ax = plt.subplots(figsize=(11.5, 4.2))
-    _box(ax, 1.0, 3.0, 1.5, 0.8, "image\n1024²", fc="whitesmoke", ec="gray", fontsize=9.5)
-    _box(ax, 3.4, 3.0, 2.3, 0.95, "image encoder (ViT)\nheavy, once per image", fontsize=9.5)
-    _box(ax, 6.2, 3.0, 2.0, 0.8, "embedding\n256 × 64²", fc="whitesmoke", ec="gray", fontsize=9.5)
-    _box(
-        ax,
-        1.0,
-        1.0,
-        1.5,
-        0.95,
-        "prompts:\npoints, box,\nmask",
-        fc="whitesmoke",
-        ec="gray",
-        fontsize=9.5,
+    c = _Canvas(1250, 560)
+    rgb, _ = _scene_rgb()
+    c.image(rgb, 20, 200, 140, 320)
+    c.text(80, 335, "image 512 × 512", 9)
+    c.box(225, 260, 120, 80, "backbone", "ResNet or Swin", "purple")
+    c.arrow([(142, 260), (163, 260)])
+    c.box(390, 285, 130, 350, "pixel decoder", "multi-scale\ndeformable\nattention")
+    c.arrow([(287, 260), (323, 260)])
+    scales = [(150, "1/32", "16²"), (210, "1/16", "32²"), (270, "1/8", "64²")]
+    for y, name, size in scales:
+        c.box(560, y, 120, 44, name, f"256 × {size}", "teal")
+        c.arrow([(457, y), (498, y)])
+    c.box(560, 420, 120, 50, "1/4", "256 × 128²", "teal")
+    c.arrow([(457, 420), (498, 420)])
+    c.text(560, 455, "per-pixel embeddings", 9)
+    c.text(560, 110, "features for the decoder", 9)
+    # transformer decoder
+    c.box(
+        820,
+        210,
+        190,
+        150,
+        "transformer decoder",
+        "9 layers; each layer:\nmasked attention to one\n"
+        "scale (1/32, 1/16, 1/8 in\nturn), self-attention, FFN",
+        "blue",
     )
-    _box(ax, 3.4, 1.0, 2.3, 0.8, "prompt encoder\ntokens", fontsize=9.5)
-    _box(
-        ax,
-        8.6,
-        2.0,
-        2.0,
-        1.2,
-        "mask decoder\nlight, ~50 ms\nper prompt on CPU",
-        fc="mistyrose",
-        ec="tab:red",
-        fontsize=9.5,
+    for y, _, _ in scales:
+        c.arrow([(622, y), (723, y)])
+    c.box(820, 55, 170, 44, "N = 100 queries", "N × 256, learned", "gray")
+    c.arrow([(820, 78), (820, 133)])
+    # heads
+    c.box(1080, 140, 170, 50, "class: linear", "N × (K + 1)", "coral")
+    c.box(1080, 260, 170, 50, "mask embedding: MLP", "N × 256")
+    c.arrow([(917, 180), (993, 145)])
+    c.arrow([(917, 240), (993, 255)])
+    c.ax.add_patch(Circle((1080, 420), 16, fill=False, lw=1.3, ec="#2c2c2a"))
+    c.text(1080, 420, "·", 16, bold=True)
+    c.arrow([(1080, 286), (1080, 402)])
+    c.arrow([(622, 420), (1062, 420)])
+    c.text(
+        920,
+        412,
+        "dot product of each query\nwith every pixel's embedding",
+        9,
+        color="#5F5E5A",
+        va="bottom",
     )
-    _box(
-        ax,
-        10.85,
-        2.0,
-        1.4,
-        1.2,
-        "3 masks\n+ predicted\nIoU each",
-        fc="whitesmoke",
-        ec="gray",
-        fontsize=9.5,
+    c.box(1080, 500, 170, 50, "N masks, sigmoid", "N × 128²", "coral")
+    c.arrow([(1080, 437), (1080, 473)])
+    c.arrow([(994, 500), (760, 500), (760, 286)], dashed=True)
+    c.text(
+        770,
+        520,
+        "each layer's masks restrict the next layer's attention",
+        9,
+        ha="left",
+        color="#5F5E5A",
+        va="top",
     )
-    _arrow(ax, 1.75, 3.0, 2.25, 3.0)
-    _arrow(ax, 4.55, 3.0, 5.2, 3.0)
-    _arrow(ax, 7.2, 3.0, 7.6, 2.3)
-    _arrow(ax, 1.75, 1.0, 2.25, 1.0)
-    _arrow(ax, 4.55, 1.0, 7.6, 1.7)
-    _arrow(ax, 9.6, 2.0, 10.15, 2.0)
-    ax.text(
-        8.6, 3.2, "new prompts reuse\nthe same embedding", ha="center", fontsize=9, color="tab:red"
+    c.save(out)
+
+
+def plot_sam(out: Path | None = None) -> None:
+    """SAM in the layout of the paper's figure: a heavy image encoder run once per image, a
+    light prompt encoder, and a mask decoder that gives three masks with a predicted IoU each.
+    The three masks for a point on the left disc are drawn from the synthetic scene."""
+    from matplotlib.patches import Circle, FancyBboxPatch
+
+    c = _Canvas(1250, 470)
+    rgb, inst = _scene_rgb()
+    point = (22, 50)  # (x, y) of the prompt, on the left disc
+    c.image(rgb, 20, 90, 140, 210)
+    c.ax.plot(20 + point[0] * 120 / 96, 90 + point[1] * 120 / 96, "*", color="red", ms=12)
+    c.text(80, 225, "image 1024 × 1024", 9)
+    c.box(265, 150, 160, 70, "image encoder", "ViT-H, MAE pretrained;\nonce per image", "purple")
+    c.arrow([(142, 150), (183, 150)])
+    c.box(460, 150, 150, 70, "image embedding", "256 × 64 × 64", "teal")
+    c.arrow([(347, 150), (383, 150)])
+    c.ax.add_patch(Circle((570, 150), 14, fill=False, lw=1.3, ec="#2c2c2a"))
+    c.text(570, 150, "+", 12, bold=True)
+    c.arrow([(537, 150), (554, 150)])
+    c.box(455, 290, 130, 56, "mask prompt", "convolutions,\n256 × 64 × 64", "gray")
+    c.arrow([(522, 290), (570, 290), (570, 166)])
+    for k, name in enumerate(["points", "box", "text"]):
+        c.box(110 + 95 * k, 400, 80, 40, name, color="gray")
+    c.text(205, 438, "sparse prompts (text was only explored in the paper)", 8.5, color="#5F5E5A")
+    c.box(455, 400, 130, 56, "prompt encoder", "tokens × 256")
+    c.ax.add_patch(
+        FancyBboxPatch(
+            (58, 372),
+            304,
+            56,
+            boxstyle="round,pad=0,rounding_size=6",
+            fill=False,
+            ec="#888780",
+            ls="--",
+            lw=1.1,
+        )
     )
-    ax.set_xlim(0.1, 11.7)
-    ax.set_ylim(0.3, 3.7)
-    ax.axis("off")
-    _show_or_save(fig, out)
+    c.arrow([(362, 400), (388, 400)])
+    c.box(
+        740,
+        260,
+        180,
+        120,
+        "mask decoder",
+        "2 two-way\ntransformer layers,\nupsample ×4;\n~50 ms per prompt",
+        "coral",
+    )
+    c.arrow([(584, 150), (620, 150), (620, 230), (648, 230)])
+    c.arrow([(522, 400), (620, 400), (620, 290), (648, 290)])
+    # three masks for one point: a part, the object, the group
+    yy, xx = torch.meshgrid(torch.arange(96), torch.arange(96), indexing="ij")
+    disc = inst == 1
+    masks = [
+        (disc & (yy < 52), "part", 0.71),
+        (disc, "object", 0.95),
+        ((inst == 1) | (inst == 2), "group", 0.80),
+    ]
+    for k, (m, name, iou) in enumerate(masks):
+        x0 = 880 + 120 * k
+        c.image(_overlay(rgb, [m], [(0.12, 0.47, 0.71)]), x0, 200, x0 + 100, 300)
+        c.text(x0 + 50, 315, f"{name}: IoU {iou:.2f}", 9)
+    c.arrow([(832, 260), (872, 255)])
+    c.text(1060, 180, "3 masks for an ambiguous point, each with a predicted IoU", 9)
+    c.text(1060, 340, "(IoU values illustrative)", 8.5, color="#5F5E5A")
+    c.save(out)
+
+
+def plot_grounded_sam(out: Path | None = None) -> None:
+    """Open-vocabulary segmentation: Grounding DINO turns a text prompt into labelled boxes, and
+    SAM turns each box into a mask."""
+    from matplotlib.patches import Rectangle
+
+    c = _Canvas(1200, 330)
+    rgb, inst = _scene_rgb()
+    c.image(rgb, 20, 60, 140, 180)
+    c.text(80, 195, "image", 9)
+    c.box(80, 270, 120, 44, 'text: "disc"', color="gray")
+    c.box(320, 150, 160, 70, "Grounding DINO", "open-vocabulary\ndetector", "purple")
+    c.arrow([(142, 120), (238, 140)])
+    c.arrow([(140, 270), (238, 165)])
+    boxes = []
+    for k in (1, 2):
+        ys, xs = torch.nonzero(inst == k, as_tuple=True)
+        boxes.append((xs.min().item(), ys.min().item(), xs.max().item() + 1, ys.max().item() + 1))
+    x0, y0, s = 470, 90, 120 / 96
+    c.image(rgb, x0, y0, x0 + 120, y0 + 120)
+    for (x1, y1, x2, y2), score in zip(boxes, (0.82, 0.77), strict=True):
+        c.ax.add_patch(
+            Rectangle(
+                (x0 + x1 * s, y0 + y1 * s),
+                (x2 - x1) * s,
+                (y2 - y1) * s,
+                fill=False,
+                ec="tab:red",
+                lw=1.5,
+            )
+        )
+        y_label = y0 + y1 * s - 7 if score > 0.8 else y0 + y2 * s + 8
+        c.text(x0 + x1 * s, y_label, f"disc {score}", 8, ha="left", color="tab:red")
+    c.text(530, 225, "boxes with phrase labels", 9)
+    c.arrow([(402, 150), (462, 150)])
+    c.box(770, 150, 160, 70, "SAM", "the image, with each\nbox as a box prompt", "coral")
+    c.arrow([(594, 150), (688, 150)])
+    masks = [inst == 1, inst == 2]
+    c.image(_overlay(rgb, masks, [(0.12, 0.47, 0.71), (0.58, 0.40, 0.74)]), 900, 90, 1020, 210)
+    c.arrow([(852, 150), (893, 150)])
+    c.text(960, 225, "a mask for every disc", 9)
+    c.text(
+        600,
+        300,
+        "no training on the named class: the text decides what is found",
+        9,
+        color="#5F5E5A",
+    )
+    c.save(out)
 
 
 MIOU_EXAMPLE = torch.tensor([[50, 2, 3], [4, 20, 1], [6, 0, 14]])  # rows: true; columns: predicted
@@ -1355,5 +1485,7 @@ if __name__ == "__main__":
         plot_ce_vs_dice(ASSETS / "ce-vs-dice.png")
         plot_mask_rcnn(ASSETS / "mask-rcnn.png")
         plot_yolact(ASSETS / "yolact.png")
+        plot_mask2former(ASSETS / "mask2former.png")
         plot_sam(ASSETS / "sam.png")
+        plot_grounded_sam(ASSETS / "grounded-sam.png")
         plot_miou(ASSETS / "miou.png")
