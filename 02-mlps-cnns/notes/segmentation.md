@@ -89,7 +89,7 @@ The five outputs are concatenated into 1280 channels, and a $1 \times 1$ convolu
 
 **The image-pooling branch replaces very large dilations.** At dilation 18 on a $32 \times 32$ map, most of the kernel's taps fall into the zero padding, so near the border it acts like a $1 \times 1$ convolution. Global average pooling gives the image-level context directly.
 
-**The rates double at output stride 8** (12, 24 and 36), because each position then covers 8 pixels instead of 16, so twice the span is needed for the same regions of the image.
+**At output stride 8, the dilation rates double from 6, 12 and 18 to 12, 24 and 36.** Each position then covers 8 pixels instead of 16, so the same rates would reach only half as far in the image; doubling them keeps the regions the same.
 
 ### 3. Semantic segmentation networks
 
