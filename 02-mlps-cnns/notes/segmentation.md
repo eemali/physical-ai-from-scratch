@@ -232,7 +232,20 @@ The box already gives the position and size, so the mask only describes the shap
 
 ### 5. Transformer and promptable segmentation
 
+**Transformer segmenters predict a set of masks with learned queries, as DETR does for boxes; promptable segmenters mask whatever a prompt points at.**
+
+| Model | Year | Input | Output | Classes |
+| --- | --- | --- | --- | --- |
+| Mask2Former | 2022 | Image | $N$ masks, each with a class; semantic, instance or panoptic | Fixed in training |
+| SAM | 2023 | Image and a prompt: points, a box or a mask | 3 masks with a predicted IoU each | None |
+| SAM 2 | 2024 | Video and a prompt on one frame | The object's mask in every frame | None |
+| Grounding DINO + SAM | 2023 | Image and a text prompt | A mask for each named object | Any, from text |
+
+#### Mask2Former
+
 **Mask2Former treats every kind of segmentation as a set of masks, each with a class.**
+
+![Mask2Former: a backbone, a pixel decoder giving multi-scale features and per-pixel embeddings, and a transformer decoder whose queries each predict a class and a mask](../assets/mask2former.png)
 
 | Step | Operation | Output |
 | --- | --- | --- |
@@ -242,11 +255,15 @@ The box already gives the position and size, so the mask only describes the shap
 | 4. Heads | Each query predicts a class, including "no object", and a mask: the sigmoid of its dot product with every pixel's embedding | $N$ classes and $N$ masks |
 | 5. Training | Hungarian matching of queries to true segments; cross-entropy for classes, binary cross-entropy and Dice for masks | |
 
-For semantic segmentation, each query covers one class; for panoptic, one thing or one stuff region. Only the training labels change, so one network does all three tasks.
+**Masked attention lets each query look only at its own object.** In each decoder layer, a query attends only to the pixels inside the mask it predicted in the previous layer, instead of the whole image. This focuses each query on one object or region and speeds up training.
+
+**One network does all three tasks; only the training labels change.** For semantic segmentation, each query covers one class; for instance segmentation, one object; for panoptic, one thing or one stuff region. At inference, semantic segmentation gives each pixel the class with the highest combined score over the queries, and instance and panoptic segmentation keep the confident queries' masks.
+
+#### SAM
 
 **The Segment Anything Model (SAM) segments whatever a prompt points at, without classes.**
 
-![SAM: a heavy image encoder runs once; a light prompt encoder and mask decoder give three masks for each prompt](../assets/sam.png)
+![SAM: a heavy image encoder runs once per image; a light prompt encoder and mask decoder give three masks with a predicted IoU for each prompt](../assets/sam.png)
 
 | Part | What it does |
 | --- | --- |
@@ -263,9 +280,17 @@ A point on a person's shirt could mean the shirt, the person, or the whole group
 
 Annotators first corrected SAM's masks; later, SAM labelled images automatically. It has no class labels, so on its own it cannot say what the mask is.
 
-**For classes, SAM is combined with a detector.**
+**SAM 2 (2024) extends SAM to video.** It stores the features and masks of earlier frames in a memory, and each new frame attends to that memory, so an object prompted once is tracked through the video.
 
-An open-vocabulary detector such as Grounding DINO turns a text prompt into boxes, and SAM turns each box into a mask. SAM 2 (2024) extends SAM to video with a memory of earlier frames, so an object prompted once is tracked through the video.
+#### Open-vocabulary segmentation: Grounding DINO + SAM
+
+**Grounding DINO finds the objects named in a text prompt; SAM turns each of its boxes into a mask.**
+
+![Grounding DINO turns an image and a text prompt into boxes with phrase labels, and SAM turns each box into a mask](../assets/grounded-sam.png)
+
+Grounding DINO is a DETR-style detector that reads the text with a language model and matches its queries to phrases instead of to fixed classes, so it detects any object a phrase describes. Each detected box is then given to SAM as a box prompt.
+
+**In practice:** a robot can segment the objects named in an instruction, such as "the red cup", without being trained on them, at the cost of running two large models.
 
 **The families compared:**
 
