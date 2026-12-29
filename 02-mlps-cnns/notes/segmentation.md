@@ -101,6 +101,23 @@ The five outputs are concatenated into 1280 channels, and a $1 \times 1$ convolu
 | DeepLabv3 | 2017 | Dilated backbone and ASPP | Not losing it: output stride 16 or 8 |
 | DeepLabv3+ | 2018 | A light decoder on top of DeepLabv3 | Dilation plus one stride-4 skip |
 
+<details markdown="1">
+<summary>FCN-32s, FCN-16s and FCN-8s, block by block</summary>
+
+**FCN's three versions share the encoder and differ only in how many skips the decoder adds.**
+
+![FCN: a shared VGG-16 encoder, then the decoders of FCN-32s, FCN-16s and FCN-8s with the shape of every block](../assets/fcn.png)
+
+| Version | Skips | Map before the last upsampling | Last upsampling | VOC 2011 val mIoU |
+| --- | --- | --- | --- | --- |
+| FCN-32s | None | $21 \times 16 \times 16$ | ×32 | 59.4 |
+| FCN-16s | pool4 (stride 16) | $21 \times 32 \times 32$ | ×16 | 62.4 |
+| FCN-8s | pool4 and pool3 (stride 16 and 8) | $21 \times 64 \times 64$ | ×8 | 62.7 |
+
+VGG-16's fully connected layers become convolutions with the same weights: fc6 a $7 \times 7$ convolution with 4096 filters, fc7 a $1 \times 1$ convolution. The skips add class scores, not features: each finer stage is first reduced to $K$ channels by a $1 \times 1$ convolution. The ×2 upsamplings are transposed convolutions initialized to bilinear interpolation. The gain shrinks from 3 points (32s to 16s) to 0.3 (16s to 8s), which motivated full decoders (U-Net) and dilated backbones (DeepLab).
+
+</details>
+
 **U-Net copies each encoder map to the decoder level of the same size.**
 
 ![U-Net: the encoder halves the size and doubles the channels; the decoder upsamples and concatenates the encoder map of the same size](../assets/unet.png)
