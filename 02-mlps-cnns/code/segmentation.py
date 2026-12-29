@@ -2,7 +2,7 @@
 mask into its box and panoptic quality, written by hand in PyTorch, plus the figures of the note.
 
 Run the demo:    uv run python 02-mlps-cnns/code/segmentation.py
-Save figures:    add --save (writes seg-tasks.png, unet.png, aspp.png, ce-vs-dice.png,
+Save figures:    add --save (writes seg-tasks.png, unet.png, fcn.png, aspp.png, ce-vs-dice.png,
                  mask-head.png, sam.png and miou.png to 02-mlps-cnns/assets/)
 Run the tests:   uv run pytest 02-mlps-cnns
 """
@@ -243,6 +243,123 @@ def plot_unet(out: Path | None = None) -> None:
     )
     ax.set_xlim(-1.2, 13.2)
     ax.set_ylim(0.0, 7.7)
+    ax.axis("off")
+    _show_or_save(fig, out)
+
+
+def plot_fcn(out: Path | None = None) -> None:
+    """The shared VGG-16 encoder of FCN, then the decoders of FCN-32s, FCN-16s and FCN-8s, with
+    the output shape of every block for a 512x512 image and 21 classes."""
+    import matplotlib.pyplot as plt
+    from matplotlib.patches import Circle
+
+    fig, ax = plt.subplots(figsize=(13, 9.6))
+    grey = {"fc": "whitesmoke", "ec": "gray"}
+    skip = {"fc": "#d9f2ec", "ec": "#0f6e56"}
+    up = {"fc": "mistyrose", "ec": "tab:red"}
+
+    # Encoder, shown once.
+    ax.text(
+        0.0,
+        10.25,
+        "Encoder (shared): VGG-16 made fully convolutional",
+        fontsize=11.5,
+        weight="bold",
+    )
+    enc = [
+        ("input", "3 × 512²", grey),
+        ("conv1–2\n+ pools", "128 × 128²", {}),
+        ("conv3\n+ pool3", "256 × 64²", skip),
+        ("conv4\n+ pool4", "512 × 32²", skip),
+        ("conv5\n+ pool5", "512 × 16²", {}),
+        ("fc6: 7×7 conv\nfc7: 1×1 conv", "4096 × 16²", {}),
+        ("score:\n1×1 conv", "21 × 16²", up),
+    ]
+    for i, (name, shape, style) in enumerate(enc):
+        x = 0.9 + 1.85 * i
+        _box(ax, x, 9.4, 1.55, 0.95, f"{name}\n{shape}", fontsize=9.5, **style)
+        if i:
+            _arrow(ax, x - 1.85 + 0.8, 9.4, x - 0.8, 9.4)
+    ax.text(4.6, 8.65, "stride 8", ha="center", fontsize=9, color="#0f6e56")
+    ax.text(6.45, 8.65, "stride 16", ha="center", fontsize=9, color="#0f6e56")
+    ax.text(12.0, 8.65, "stride 32", ha="center", fontsize=9, color="tab:red")
+    ax.plot([-0.2, 13.2], [8.35, 8.35], color="gray", lw=0.8, ls=":")
+
+    def plus(x, y):
+        ax.add_patch(Circle((x, y), 0.2, fill=False, lw=1.2))
+        ax.text(x, y, "+", ha="center", va="center", fontsize=12)
+
+    def flow(y, label, items):
+        ax.text(-0.1, y + 0.55, label, fontsize=11, weight="bold")
+        for x, yy, text, style in items:
+            _box(ax, x, yy, 1.5, 0.7, text, fontsize=9.5, **style)
+
+    # FCN-32s
+    y = 7.3
+    flow(
+        y,
+        "FCN-32s: no skips (59.4 mIoU)",
+        [(0.9, y, "score\n21 × 16²", up), (3.3, y, "×32 up\n21 × 512²", up)],
+    )
+    _arrow(ax, 1.65, y, 2.55, y)
+
+    # FCN-16s
+    y, ys = 5.5, 4.55
+    flow(
+        y,
+        "FCN-16s: one skip, from pool4 (62.4 mIoU)",
+        [
+            (0.9, y, "score\n21 × 16²", up),
+            (3.3, y, "×2 up\n21 × 32²", up),
+            (0.9, ys, "pool4\n512 × 32²", skip),
+            (3.3, ys, "1×1 conv\n21 × 32²", skip),
+            (6.9, y, "×16 up\n21 × 512²", up),
+        ],
+    )
+    for yy in (y, ys):
+        _arrow(ax, 1.65, yy, 2.55, yy)
+    plus(5.0, y)
+    _arrow(ax, 4.05, y, 4.8, y)
+    _arrow(ax, 4.05, ys, 4.86, y - 0.14)
+    _arrow(ax, 5.2, y, 6.15, y)
+
+    # FCN-8s
+    y, ys4, ys3 = 3.2, 2.25, 1.3
+    flow(
+        y,
+        "FCN-8s: skips from pool4 and pool3 (62.7 mIoU)",
+        [
+            (0.9, y, "score\n21 × 16²", up),
+            (3.3, y, "×2 up\n21 × 32²", up),
+            (0.9, ys4, "pool4\n512 × 32²", skip),
+            (3.3, ys4, "1×1 conv\n21 × 32²", skip),
+            (6.9, y, "×2 up\n21 × 64²", up),
+            (0.9, ys3, "pool3\n256 × 64²", skip),
+            (6.9, ys3, "1×1 conv\n21 × 64²", skip),
+            (10.5, y, "×8 up\n21 × 512²", up),
+        ],
+    )
+    for yy in (y, ys4):
+        _arrow(ax, 1.65, yy, 2.55, yy)
+    plus(5.0, y)
+    _arrow(ax, 4.05, y, 4.8, y)
+    _arrow(ax, 4.05, ys4, 4.86, y - 0.14)
+    _arrow(ax, 5.2, y, 6.15, y)
+    _arrow(ax, 1.65, ys3, 6.15, ys3)
+    plus(8.6, y)
+    _arrow(ax, 7.65, y, 8.4, y)
+    _arrow(ax, 7.65, ys3, 8.46, y - 0.14)
+    _arrow(ax, 8.8, y, 9.75, y)
+    ax.text(
+        6.45,
+        0.45,
+        "Every skip is first reduced to the 21 class scores by a 1×1 conv, then added "
+        "to the upsampled coarser scores of the same size.",
+        ha="center",
+        fontsize=9.5,
+    )
+    ax.set_xlim(-0.3, 13.2)
+    ax.set_ylim(0.2, 10.6)
     ax.axis("off")
     _show_or_save(fig, out)
 
@@ -515,6 +632,7 @@ if __name__ == "__main__":
     if "--save" in sys.argv:
         plot_tasks(ASSETS / "seg-tasks.png")
         plot_unet(ASSETS / "unet.png")
+        plot_fcn(ASSETS / "fcn.png")
         plot_aspp(ASSETS / "aspp.png")
         plot_ce_vs_dice(ASSETS / "ce-vs-dice.png")
         plot_mask_head(ASSETS / "mask-head.png")
