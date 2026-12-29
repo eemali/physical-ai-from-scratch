@@ -2,8 +2,8 @@
 mask into its box and panoptic quality, written by hand in PyTorch, plus the figures of the note.
 
 Run the demo:    uv run python 02-mlps-cnns/code/segmentation.py
-Save figures:    add --save (writes seg-tasks.png, unet.png, fcn.png, aspp.png, ce-vs-dice.png,
-                 mask-head.png, sam.png and miou.png to 02-mlps-cnns/assets/)
+Save figures:    add --save (writes seg-tasks.png, unet.png, unet-paper.png, fcn.png, aspp.png,
+                 ce-vs-dice.png, mask-head.png, sam.png and miou.png to 02-mlps-cnns/assets/)
 Run the tests:   uv run pytest 02-mlps-cnns
 """
 
@@ -244,6 +244,185 @@ def plot_unet(out: Path | None = None) -> None:
     ax.set_xlim(-1.2, 13.2)
     ax.set_ylim(0.0, 7.7)
     ax.axis("off")
+    _show_or_save(fig, out)
+
+
+def plot_unet_paper(out: Path | None = None) -> None:
+    """U-Net as in the original paper: unpadded 3x3 convolutions, so every convolution trims 2
+    pixels and the skips are cropped; a 572x572 input gives a 388x388 output. Each bar is a
+    feature map: its height grows with the spatial size (square root), its width with the
+    channels. The dashed box in each encoder map is the centre that the skip copies. Drawn in
+    pixel coordinates, y pointing down."""
+    import matplotlib.pyplot as plt
+    from matplotlib.patches import Rectangle
+
+    colors = {
+        "conv": "#185FA5",
+        "copy": "#888780",
+        "pool": "#C0392B",
+        "up": "#1D9E75",
+        "conv1": "#7F3FBF",
+    }
+    width_of = {1: 3, 2: 3, 64: 8, 128: 11, 256: 14, 512: 18, 1024: 24}
+    centers = [180, 418, 595, 733, 845]
+    gap = 50
+    fig, ax = plt.subplots(figsize=(15, 10.4))
+    ax.set_xlim(0, 1400)
+    ax.set_ylim(965, 0)
+    ax.axis("off")
+
+    def h(size):
+        return 9.2 * size**0.5
+
+    def top(level, size):
+        return centers[level] - h(size) / 2
+
+    def bar(x, level, ch, size, fill="#E6F1FB", ec="#185FA5"):
+        w = width_of[ch]
+        ax.add_patch(Rectangle((x, top(level, size)), w, h(size), fc=fill, ec=ec, lw=1))
+        return x + w
+
+    def size_label(x, level, size, w, left=False):  # left: clear of an up-conv arrow
+        ax.text(
+            x - 3 if left else x + w / 2,
+            centers[level] + h(size) / 2 + 4,
+            f"{size}×{size}",
+            ha="right" if left else "center",
+            va="top",
+            fontsize=7,
+            color="#5F5E5A",
+        )
+
+    def ch_label(x, level, size, s, left=False):  # left: clear of an up-conv arrow
+        ax.text(
+            x - 6 if left else x,
+            top(level, size) - 4,
+            s,
+            ha="right" if left else "center",
+            va="bottom",
+            fontsize=8.5,
+        )
+
+    def arrow(x0, y0, x1, y1, kind):
+        ax.annotate(
+            "",
+            xy=(x1, y1),
+            xytext=(x0, y0),
+            arrowprops={
+                "arrowstyle": "-|>",
+                "lw": 2.6,
+                "color": colors[kind],
+                "shrinkA": 0,
+                "shrinkB": 0,
+                "mutation_scale": 16,
+            },
+        )
+
+    # Encoder: (channels, size); the first map of a lower level is the max-pooled one
+    enc = [
+        [(1, 572), (64, 570), (64, 568)],
+        [(64, 284), (128, 282), (128, 280)],
+        [(128, 140), (256, 138), (256, 136)],
+        [(256, 68), (512, 66), (512, 64)],
+        [(512, 32), (1024, 30), (1024, 28)],
+    ]
+    x, prev_end = 40, 0
+    last = {}  # level -> (x, width, size) of its last encoder map
+    for level, maps in enumerate(enc):
+        for k, (ch, size) in enumerate(maps):
+            fill = "#F1EFE8" if (level, k) == (0, 0) else "#E6F1FB"
+            end = bar(x, level, ch, size, fill=fill)
+            ch_label((x + end) / 2, level, size, str(ch), left=level == 4 and k == 2)
+            size_label(x, level, size, end - x)
+            if k:
+                arrow(prev_end + 2, centers[level], x - 2, centers[level], "conv")
+            prev_end = end
+            if k < len(maps) - 1:
+                x = end + gap
+        last[level] = (x, width_of[maps[-1][0]], maps[-1][1])
+        if level < 4:
+            cx = x + width_of[maps[-1][0]] / 2
+            y0 = centers[level] + h(maps[-1][1]) / 2 + 16
+            arrow(cx, y0, cx, top(level + 1, enc[level + 1][0][1]) - 16, "pool")
+
+    # Decoder: (channels, size after the up-conv, the two convolutions)
+    dec = {
+        3: (512, 56, [(512, 54), (512, 52)]),
+        2: (256, 104, [(256, 102), (256, 100)]),
+        1: (128, 200, [(128, 198), (128, 196)]),
+        0: (64, 392, [(64, 390), (64, 388)]),
+    }
+    below = last[4]
+    for level in (3, 2, 1, 0):
+        ch, size, convs = dec[level]
+        bx, bw, bsize = below
+        x = bx
+        cx = bx + bw / 2
+        arrow(cx, top(level + 1, bsize) - 2, cx, centers[level] + h(size) / 2 + 2, "up")
+        white_end = bar(x, level, ch, size, fill="white", ec="#5F5E5A")
+        blue_end = bar(white_end, level, ch, size)
+        ch_label((x + blue_end) / 2, level, size, f"{ch} + {ch}")
+        size_label(x, level, size, blue_end - x, left=True)
+        # the cropped centre of the encoder map, and the copy
+        ex, ew, esize = last[level]
+        ax.add_patch(
+            Rectangle(
+                (ex - 2, top(level, size)),
+                ew + 4,
+                h(size),
+                fill=False,
+                ec="#5F5E5A",
+                lw=1.2,
+                ls="--",
+            )
+        )
+        arrow(ex + ew + 4, centers[level], x - 2, centers[level], "copy")
+        ax.text(
+            (ex + ew + x) / 2,
+            centers[level] - 5,
+            f"crop {(esize - size) // 2} px per side",
+            ha="center",
+            va="bottom",
+            fontsize=8,
+            color="#5F5E5A",
+        )
+        prev_end = blue_end
+        for n, (cch, csize) in enumerate(convs):
+            x = prev_end + gap
+            end = bar(x, level, cch, csize)
+            ch_label((x + end) / 2, level, csize, str(cch), left=n == 1 and level > 0)
+            size_label(x, level, csize, end - x)
+            arrow(prev_end + 2, centers[level], x - 2, centers[level], "conv")
+            prev_end = end
+        below = (x, width_of[convs[-1][0]], convs[-1][1])
+    x = prev_end + gap
+    end = bar(x, 0, 2, 388, fill="#FAECE7", ec="#993C1D")
+    ch_label((x + end) / 2, 0, 388, "2")
+    size_label(x, 0, 388, end - x)
+    arrow(prev_end + 2, centers[0], x - 2, centers[0], "conv1")
+    ax.text(end + 8, centers[0], "output\nsegmentation\nmap", va="center", fontsize=9)
+    ax.text(40, 50, "input\nimage tile", ha="left", va="bottom", fontsize=9)
+
+    items = [
+        ("conv", "conv 3×3, ReLU (no padding: −2 pixels)"),
+        ("copy", "copy and crop (dashed: the centre that is copied)"),
+        ("pool", "max pool 2×2 (size halves)"),
+        ("up", "up-conv 2×2 (size doubles, channels halve)"),
+        ("conv1", "conv 1×1 (2 classes)"),
+    ]
+    for k, (kind, label) in enumerate(items):
+        y = 815 + 28 * k
+        arrow(1000, y, 1050, y, kind)
+        ax.text(1060, y, label, va="center", fontsize=9.5)
+    ax.text(
+        1000,
+        778,
+        "bar height grows with the map size, bar width with the channels\n"
+        "white bar: the cropped copy of the encoder map",
+        fontsize=9,
+        va="center",
+        color="#5F5E5A",
+    )
     _show_or_save(fig, out)
 
 
@@ -674,6 +853,7 @@ if __name__ == "__main__":
     if "--save" in sys.argv:
         plot_tasks(ASSETS / "seg-tasks.png")
         plot_unet(ASSETS / "unet.png")
+        plot_unet_paper(ASSETS / "unet-paper.png")
         plot_fcn("all", ASSETS / "fcn.png")
         plot_aspp(ASSETS / "aspp.png")
         plot_ce_vs_dice(ASSETS / "ce-vs-dice.png")
