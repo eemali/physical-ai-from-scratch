@@ -321,22 +321,40 @@ The output is a map in which every pixel belongs to at most one segment: each th
 
 **The Segment Anything Model (SAM) segments whatever a prompt points at, without classes.**
 
-![SAM: a heavy image encoder runs once per image; a light prompt encoder and mask decoder give three masks with a predicted IoU for each prompt](../assets/sam.png)
+![SAM: a heavy image encoder runs once per image; a prompt encoder turns points, boxes and masks into tokens; a two-way transformer decoder gives four masks by dot products and predicts their IoUs](../assets/sam.png)
 
-| Part | What it does |
-| --- | --- |
-| Image encoder | A large ViT, pretrained with masked autoencoding, maps a $1024 \times 1024$ image to a $256 \times 64 \times 64$ embedding, once per image |
-| Prompt encoder | Turns points, boxes or a rough mask into tokens |
-| Mask decoder | Two light transformer layers that let the prompt tokens and the image embedding attend to each other; about 50 ms per prompt on a CPU |
-| Output | Three masks and a predicted IoU for each |
+| Step | Operation | Runs | Output for a $1024 \times 1024$ image |
+| --- | --- | --- | --- |
+| 1. Image encoder | ViT-H (632 million parameters), pretrained as a masked autoencoder: $16 \times 16$ patches, 32 blocks, a neck to 256 channels | Once per image, about 0.15 s on an A100 | Image embedding: $256 \times 64 \times 64$ |
+| 2. Prompt encoder | Points and boxes become tokens; an optional rough mask becomes a dense map | Once per prompt | $n \times 256$ tokens; $256 \times 64 \times 64$, added to the image embedding |
+| 3. Mask decoder | A two-way transformer on the tokens and the 4,096 image tokens, then upsampling and dot products | Once per prompt, about 50 ms on a CPU | 4 masks of $256 \times 256$ and 4 predicted IoUs |
+| 4. Output | 3 masks for one ambiguous prompt, 1 for several prompts; upsampled to the image and thresholded at 0 | | Binary masks at the image size |
+
+**Prompts become 256-dimensional tokens.**
+
+A point is a positional encoding of its $(x, y)$ plus a learned "foreground" or "background" embedding; a box is two such tokens, one per corner. A rough mask, such as the previous prediction, is downsampled by convolutions to $256 \times 64 \times 64$ and added to the image embedding.
+
+**The decoder's attention is two-way.**
+
+Five learned output tokens (4 mask tokens and an IoU token) join the prompt tokens. In each of its 2 layers, the tokens attend to each other, then to the image; then every image position attends back to the tokens, so the image embedding itself is updated for the prompt.
+
+**Masks are made by dot products, as in Mask2Former.**
+
+The image embedding is upsampled to $32 \times 256 \times 256$. Each mask token becomes a 32-dimensional template through its own MLP, and its dot product with every pixel gives that mask. The IoU token predicts each mask's IoU.
 
 **SAM outputs three masks because a prompt is ambiguous.**
 
 A point on a person's shirt could mean the shirt, the person, or the whole group. SAM predicts three masks, roughly a part, a larger part and the whole object, and the loss is taken on the best of the three only. The predicted IoU ranks them.
 
+**Training simulates a user.**
+
+Each mask gets 11 rounds of prompts: a random point or box first, then points in the error region of the last prediction, which is also fed back as the mask prompt. The losses are a focal loss and a Dice loss (weighted 20 to 1) on the best of the three masks, and a mean squared error on the predicted IoU.
+
 **SAM was trained on 1.1 billion masks over 11 million images, collected with the model in the loop.**
 
 Annotators first corrected SAM's masks; later, SAM labelled images automatically. It has no class labels, so on its own it cannot say what the mask is.
+
+**Limits:** no classes; thin structures and fine boundaries are weaker; and the encoder is too heavy for many real-time robots, so lighter versions such as MobileSAM and EfficientSAM replace it with a small encoder.
 
 **SAM 2 (2024) extends SAM to video.** It stores the features and masks of earlier frames in a memory, and each new frame attends to that memory, so an object prompted once is tracked through the video.
 
