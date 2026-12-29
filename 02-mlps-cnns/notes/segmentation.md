@@ -73,7 +73,21 @@ Segmentation networks get both. Section 2 gives the building blocks: upsampling 
 
 ![DeepLab's ASPP: four convolutions with different dilations and a global pooling branch, concatenated](../assets/aspp.png)
 
-It has a $1 \times 1$ convolution, three $3 \times 3$ convolutions with dilations 6, 12 and 18, and a global average pooling branch for the whole image's context. Their outputs are concatenated and mixed by a $1 \times 1$ convolution. The rates double at output stride 8.
+Each branch is a convolution with 256 filters, so each outputs $256 \times 32 \times 32$ for a $512 \times 512$ image:
+
+| Branch | Region covered in the image (output stride 16) | Good for |
+| --- | --- | --- |
+| $1 \times 1$ convolution | One position: 16 pixels, plus the backbone's own receptive field | Small objects, local detail |
+| $3 \times 3$, dilation 6 | 13 positions: about 208 pixels | Medium objects |
+| $3 \times 3$, dilation 12 | 25 positions: about 400 pixels | Large objects |
+| $3 \times 3$, dilation 18 | 37 positions: about 592 pixels | Very large objects and their surroundings |
+| Image pooling | The whole image | Global context, such as the type of scene |
+
+The five outputs are concatenated into 1280 channels, and a $1 \times 1$ convolution mixes them back to 256: this is where the network learns which scales matter at each position.
+
+**The image-pooling branch replaces very large dilations.** At dilation 18 on a $32 \times 32$ map, most of the kernel's taps fall into the zero padding, so near the border it acts like a $1 \times 1$ convolution. Global average pooling gives the image-level context directly.
+
+**The rates double at output stride 8** (12, 24 and 36), because each position then covers 8 pixels instead of 16, so twice the span is needed for the same regions of the image.
 
 ### 3. Semantic segmentation networks
 
