@@ -286,6 +286,42 @@ Their masks give the next layer's attention mask, and in training every layer's 
 | Instance | One object | The top 100 (query, class) pairs; masks thresholded at 0.5 |
 | Panoptic | One thing or one stuff region | Queries with a confident class; each pixel goes to the query with the highest score × mask probability |
 
+With $p_q(k)$ the probability of class $k$ for query $q$ and $m_q(i, j)$ its mask probability at pixel $(i, j)$:
+
+**Semantic:** every query votes for every class at every pixel.
+
+$$
+\hat{y}(i, j) = \arg\max_{k \in \lbrace 1, \dots, K \rbrace} \sum_{q=1}^{N} p_q(k) m_q(i, j)
+$$
+
+**Instance:** for each of the top 100 pairs $(q, k) \in \mathcal{T}$ by $p_q(k)$, the mask is $M_q = \mathbb{1}[m_q > 0.5]$ and the score is
+
+$$
+s_{q,k} = p_q(k) \cdot \frac{\sum_{i,j} m_q(i, j) M_q(i, j)}{\sum_{i,j} M_q(i, j)}
+$$
+
+The output is the set of up to 100 instances $\lbrace (k, M_q, s_{q,k}) : (q, k) \in \mathcal{T} \rbrace$: a class, a binary mask and a score each; masks may overlap.
+
+**Panoptic:** among the confident queries $\mathcal{Q} = \lbrace q : c_q \ne \varnothing, \ s_q > 0.8 \rbrace$, with $c_q = \arg\max_k p_q(k)$ and $s_q = p_q(c_q)$, every pixel goes to
+
+$$
+q^\star(i, j) = \arg\max_{q \in \mathcal{Q}} s_q m_q(i, j)
+$$
+
+and each query's segment is the set of pixels it wins where its own mask is above 0.5:
+
+$$
+R_q = \lbrace (i, j) : q^\star(i, j) = q, \ m_q(i, j) > 0.5 \rbrace
+$$
+
+A segment is kept only if it retains at least 80% of the query's own mask:
+
+$$
+\frac{|R_q|}{\left|\lbrace (i, j) : m_q(i, j) > 0.5 \rbrace\right|} \ge 0.8
+$$
+
+The output is a map in which every pixel belongs to at most one segment: each thing query keeps its own segment and id, and the segments of the same stuff class are merged, $R_c = \bigcup_{q : c_q = c} R_q$.
+
 #### SAM
 
 **The Segment Anything Model (SAM) segments whatever a prompt points at, without classes.**
