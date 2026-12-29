@@ -106,7 +106,11 @@ The five outputs are concatenated into 1280 channels, and a $1 \times 1$ convolu
 
 **FCN's three versions share the encoder and differ only in how many skips the decoder adds.**
 
-![FCN: a shared VGG-16 encoder, then the decoders of FCN-32s, FCN-16s and FCN-8s with the shape of every block](../assets/fcn.png)
+![FCN-32s: the VGG-16 encoder, then the scores upsampled by 32 in one step](../assets/fcn-32s.png)
+
+![FCN-16s: the scores upsampled by 2 and added to 1×1 scores from pool4, then upsampled by 16](../assets/fcn-16s.png)
+
+![FCN-8s: skips from pool4 and pool3, each added after a ×2 upsampling, then upsampled by 8](../assets/fcn-8s.png)
 
 | Version | Skips | Map before the last upsampling | Last upsampling | VOC 2011 val mIoU |
 | --- | --- | --- | --- | --- |
