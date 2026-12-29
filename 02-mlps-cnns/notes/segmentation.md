@@ -122,41 +122,24 @@ The skips add class scores, not features: each finer stage is first reduced to $
 
 </details>
 
-**U-Net copies each encoder map to the decoder level of the same size.**
-
-![U-Net: the encoder halves the size and doubles the channels; the decoder upsamples and concatenates the encoder map of the same size](../assets/unet.png)
-
-| Step | Operation | Shape for a $256 \times 256$ image |
-| --- | --- | --- |
-| 1. Encoder | At each of 4 levels: two $3 \times 3$ convolutions with ReLU, then $2 \times 2$ max pooling | $64 \times 256^2$ down to $512 \times 32^2$ |
-| 2. Bottleneck | Two $3 \times 3$ convolutions | $1024 \times 16^2$ |
-| 3. Decoder | At each level: upsample by 2, concatenate the encoder map of the same size, two $3 \times 3$ convolutions | $512 \times 32^2$ up to $64 \times 256^2$ |
-| 4. Classifier | $1 \times 1$ convolution | $K \times 256^2$ |
-
-The encoder maps carry the exact edges; the decoder maps carry the context of what the region is.
-
-**Example:** the original U-Net has about 31 million parameters (31,031,810 in the code, with padded convolutions and transposed-convolution upsampling). It was trained on about 30 microscopy images, with heavy augmentation. U-Net is still the default for medical images, and a U-Net is the denoising network of many image diffusion models.
-
 <details markdown="1">
-<summary>U-Net as in the paper, block by block</summary>
+<summary>U-Net, block by block</summary>
 
-**The original U-Net uses unpadded convolutions, so its output is smaller than its input.**
+**U-Net copies each encoder map to the decoder level of the same size.**
 
 ![U-Net as in the paper: a 572 by 572 input tile, unpadded 3 by 3 convolutions, cropped skips, and a 388 by 388 output with 2 classes](../assets/unet-paper.png)
 
-| | In the paper | In the padded version above and in the code |
-| --- | --- | --- |
-| $3 \times 3$ convolutions | No padding: each trims 1 pixel per side | Padding 1: the size is kept |
-| Input → output | $572 \times 572$ → $388 \times 388$ | $256 \times 256$ → $256 \times 256$ |
-| Skips | Encoder map cropped to the decoder's size, e.g. $568 \to 392$ at the top level | Same size, no cropping |
-| Upsampling | $2 \times 2$ transposed convolution, stride 2: size doubles, channels halve | The same |
-| Batch norm | None | Usually added |
+**The paper uses unpadded convolutions, so the output is smaller than the input.**
 
-The network has 23 convolution layers: 10 in the encoder, and 4 up-convolutions, 8 convolutions and the final $1 \times 1$ in the decoder.
+Each $3 \times 3$ convolution trims 1 pixel per side, so a $572 \times 572$ input tile gives a $388 \times 388$ output. The encoder maps are larger than the decoder maps they are concatenated with, so each skip copies only their centre: 88 pixels are cropped per side at the top level, then 40, 16 and 4. Upsampling is a $2 \times 2$ transposed convolution with stride 2, which doubles the size and halves the channels. The network has 23 convolution layers: 10 in the encoder, and 4 up-convolutions, 8 convolutions and the final $1 \times 1$ in the decoder.
 
 **Overlap-tile strategy:** because the output is smaller than the input, large images are segmented tile by tile. Each $388 \times 388$ output tile needs a $572 \times 572$ input tile around it, and at the image border, the missing context is filled by mirroring the image.
 
 **Weighted loss:** the pixels on the thin borders between touching cells get a large weight in the cross-entropy, so the network learns to separate touching objects.
+
+**Most implementations today pad the $3 \times 3$ convolutions instead,** so every map keeps its size, the skips need no cropping, and the output has the same size as the input; they usually also add batch norm. The U-Net in the code is of this kind.
+
+**Example:** U-Net has about 31 million parameters (31,031,810 in the code; padding does not change the count). It was trained on about 30 microscopy images, with heavy augmentation. U-Net is still the default for medical images, and a U-Net is the denoising network of many image diffusion models.
 
 </details>
 
