@@ -247,17 +247,44 @@ The box already gives the position and size, so the mask only describes the shap
 
 ![Mask2Former: a backbone, a pixel decoder giving multi-scale features and per-pixel embeddings, and a transformer decoder whose queries each predict a class and a mask](../assets/mask2former.png)
 
-| Step | Operation | Output |
+| Step | Operation | Output for a $512 \times 512$ image |
 | --- | --- | --- |
-| 1. Backbone | ResNet or Swin transformer | Multi-scale feature maps |
-| 2. Pixel decoder | Combines and upsamples the scales | Per-pixel embeddings at stride 4 |
-| 3. Transformer decoder | $N$ learned queries (100 by default) attend to the features, as in DETR; masked attention lets each query attend only inside its current mask | $N$ refined queries |
-| 4. Heads | Each query predicts a class, including "no object", and a mask: the sigmoid of its dot product with every pixel's embedding | $N$ classes and $N$ masks |
-| 5. Training | Hungarian matching of queries to true segments; cross-entropy for classes, binary cross-entropy and Dice for masks | |
+| 1. Backbone | ResNet-50 or Swin | C2: $256 \times 128^2$ to C5: $2048 \times 16^2$ |
+| 2. Pixel decoder | C3 to C5 reduced to 256 channels; 6 layers of multi-scale deformable attention over their 5,376 tokens | Maps at 1/32, 1/16 and 1/8: $256 \times 16^2$, $256 \times 32^2$, $256 \times 64^2$ |
+| 3. Per-pixel embeddings | The 1/8 map upsampled ×2 and added to C2 (after a $1 \times 1$ convolution), then $3 \times 3$ and $1 \times 1$ convolutions | $E$: $256 \times 128^2$ |
+| 4. Transformer decoder | 100 learned queries through 9 layers: masked cross-attention to one scale, self-attention, feed-forward | $100 \times 256$ |
+| 5. Heads | Class: linear; mask: MLP, then a dot product with $E$ | $100 \times (K + 1)$ classes and $100 \times 128^2$ masks |
+| 6. Output | Classes and masks combined for the task, upsampled ×4 | A semantic, instance or panoptic result, $512 \times 512$ |
 
-**Masked attention lets each query look only at its own object.** In each decoder layer, a query attends only to the pixels inside the mask it predicted in the previous layer, instead of the whole image. This focuses each query on one object or region and speeds up training.
+**A mask is the dot product of a query's mask embedding with every pixel's embedding.**
 
-**One network does all three tasks; only the training labels change.** For semantic segmentation, each query covers one class; for instance segmentation, one object; for panoptic, one thing or one stuff region. At inference, semantic segmentation gives each pixel the class with the highest combined score over the queries, and instance and panoptic segmentation keep the confident queries' masks.
+Each query's 256-dimensional embedding $\mathbf{e}_q$ acts as a template: the mask logit at pixel $(i, j)$ is $m_q(i, j) = \mathbf{e}_q^\top \mathbf{E}(i, j)$, so the mask covers the pixels whose embeddings point the same way. This equals a $1 \times 1$ convolution on $E$ whose filter is made by the query.
+
+**Example:** with 3 dimensions, if disc pixels have embeddings near $[2 \ 0 \ 1]^\top$ and sky pixels near $[-1 \ 2 \ 0]^\top$, the template $[1 \ {-1} \ 0]^\top$ gives logits 2 and −3, so sigmoids of 0.88 and 0.05: the disc is in the mask and the sky is not.
+
+**Each decoder layer reads one scale, in turn.**
+
+Layers 1 to 9 attend to 1/32, 1/16 and 1/8, three times over (256, 1,024 and 4,096 tokens): coarse scales give context cheaply, fine ones add detail. Cross-attention comes before self-attention, because the learned queries hold no image information at the start.
+
+**Masked attention lets each query look only at its own segment.**
+
+The previous layer's masks are resized to the layer's scale and thresholded at 0.5; tokens outside a query's mask get $-\infty$ before the softmax, so they receive zero weight. This is the main change from MaskFormer: training converges in about 50 epochs on COCO, and small objects are not drowned out by the rest of the image.
+
+**Example:** at a 1/16 layer, a query for a disc attends to about 30 of the 1,024 tokens, those inside its mask, instead of all of them.
+
+**The heads run after every layer, with shared weights.**
+
+Their masks give the next layer's attention mask, and in training every layer's prediction is matched and supervised separately (deep supervision). Only the last layer's output is the result.
+
+**Training:** the 100 predictions are matched one-to-one to the true segments with the Hungarian algorithm, as in DETR. The losses are cross-entropy for the class (weight 2, with "no object" down-weighted to 0.1), and binary cross-entropy (weight 5) and Dice (weight 5) for the mask, computed on about 12,544 sampled points per mask.
+
+**One network does all three tasks; only the training labels and the output step change.**
+
+| Task | Each query covers | The result is formed by |
+| --- | --- | --- |
+| Semantic | One class | For each pixel and class, the sum over queries of class probability × mask probability; each pixel takes the highest class |
+| Instance | One object | The top 100 (query, class) pairs; masks thresholded at 0.5 |
+| Panoptic | One thing or one stuff region | Queries with a confident class; each pixel goes to the query with the highest score × mask probability |
 
 #### SAM
 
