@@ -182,7 +182,20 @@ Each $3 \times 3$ convolution trims 1 pixel per side, so a $572 \times 572$ inpu
 
 ### 4. Instance segmentation
 
+**Instance segmentation gives one mask per detected object; the methods differ in how the masks are produced.**
+
+| Method | Year | Masks from | Needs boxes? | Strength |
+| --- | --- | --- | --- | --- |
+| Mask R-CNN | 2017 | A small network on each box's RoIAlign crop | Yes | Accurate; the standard baseline |
+| YOLACT | 2019 | Whole-image prototype masks, combined with coefficients for each detection | Yes, for cropping | Real time |
+| SOLO | 2020 | One mask channel for each grid cell that holds an object's centre | No | No boxes and no crops |
+
+<details markdown="1">
+<summary>Mask R-CNN, block by block</summary>
+
 **Mask R-CNN adds a mask branch to Faster R-CNN.**
+
+![Mask R-CNN's heads: the box head and the mask head on RoIAlign crops of the FPN features, and the mask of the predicted class pasted into its box](../assets/mask-rcnn.png)
 
 | Step | Operation | Output |
 | --- | --- | --- |
@@ -191,8 +204,6 @@ Each $3 \times 3$ convolution trims 1 pixel per side, so a $572 \times 572$ inpu
 | 3. Box head | RoIAlign to $7 \times 7$, then class scores and box offsets | $K + 1$ scores and $4K$ offsets per box |
 | 4. Mask branch | RoIAlign to $14 \times 14$, then a small fully convolutional network | $K$ masks of $28 \times 28$ per box |
 | 5. Paste | The mask of the predicted class is resized to its box and thresholded at 0.5 | One full-image mask per object |
-
-![Mask R-CNN's mask branch: RoIAlign, four convolutions, a transposed convolution to 28 by 28 and one mask per class; the mask is resized into its box](../assets/mask-head.png)
 
 | | Training | Inference |
 | --- | --- | --- |
@@ -209,12 +220,39 @@ A softmax across classes at every pixel would make the mask branch also decide t
 
 The box already gives the position and size, so the mask only describes the shape inside it. It is cheap to predict for 100 detections, but the boundaries of large objects are coarse after resizing.
 
-**Other instance methods avoid boxes and crops.**
+</details>
 
-| Method | Year | Idea | Strength |
-| --- | --- | --- | --- |
-| YOLACT | 2019 | A set of whole-image prototype masks, combined with coefficients predicted for each detection | Real time |
-| SOLO | 2020 | Each cell of a grid predicts the mask of the object whose center falls in it | No boxes |
+<details markdown="1">
+<summary>YOLACT, block by block</summary>
+
+**YOLACT builds every mask from the same small set of whole-image prototype masks.**
+
+![YOLACT: a protonet gives prototype masks for the whole image, a prediction head gives mask coefficients for every detection, and each mask is the combination of the prototypes, cropped to its box](../assets/yolact.png)
+
+**Two parallel branches:** the protonet, a small fully convolutional network on P3, outputs $k = 32$ prototype masks of $138 \times 138$ for a $550 \times 550$ image. The prediction head, on every FPN level, outputs for each anchor a class, a box and $k$ mask coefficients.
+
+**Assembly is one matrix product:** for a detection with coefficients $\mathbf{c}$, the mask is $M = \sigma(P \mathbf{c})$, where $P$ holds the prototypes as columns, one row per pixel. It is then cropped to the detection's box and thresholded at 0.5.
+
+**The crop separates instances that share prototypes:** in the figure, P1 responds to both discs; the crop to the left disc's box keeps only that disc.
+
+**Why it is fast:** no network runs per detection; the prototypes are computed once per image, and each detection adds only $k$ numbers and one matrix product. YOLACT runs at about 30 frames per second, at a lower mask AP than Mask R-CNN.
+
+</details>
+
+<details markdown="1">
+<summary>SOLO, block by block</summary>
+
+**SOLO assigns each object to the grid cell that holds its centre, and that cell predicts its class and its mask.**
+
+![SOLO: the image divided into an S by S grid; the cell that holds an object's centre gives its class in the category branch and its mask in the mask branch](../assets/solo.png)
+
+**Two branches:** the category branch outputs $S \times S \times C$ class scores, one set per cell; the mask branch outputs $H \times W \times S^2$ masks, one channel per cell. Cell $(i, j)$ owns mask channel $k = i \cdot S + j$.
+
+**No boxes are needed:** the cell gives the object's identity, so neither anchors, boxes nor crops are used. Each FPN level uses its own grid size $S$, from fine for small objects to coarse for large ones.
+
+**Training and inference:** masks are trained with a Dice loss, because most of each channel is background. At inference, cells with a confident class keep their masks, and NMS on the masks removes duplicates from neighbouring cells; SOLOv2 replaces it with a faster Matrix NMS.
+
+</details>
 
 ### 5. Transformer and promptable segmentation
 
