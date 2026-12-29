@@ -2,7 +2,7 @@
 mask into its box and panoptic quality, written by hand in PyTorch, plus the figures of the note.
 
 Run the demo:    uv run python 02-mlps-cnns/code/segmentation.py
-Save figures:    add --save (writes seg-tasks.png, unet.png, unet-paper.png, fcn.png, aspp.png,
+Save figures:    add --save (writes seg-tasks.png, unet-paper.png, fcn.png, aspp.png,
                  ce-vs-dice.png, mask-head.png, sam.png and miou.png to 02-mlps-cnns/assets/)
 Run the tests:   uv run pytest 02-mlps-cnns
 """
@@ -194,56 +194,6 @@ def plot_tasks(out: Path | None = None) -> None:
     axes[1].text(48, 92, "both discs: one class", ha="center", fontsize=9)
     axes[2].text(48, 92, "sky and grass: no masks", ha="center", fontsize=9, color="white")
     axes[3].text(48, 92, "sky, grass by class; objects by instance", ha="center", fontsize=9)
-    _show_or_save(fig, out)
-
-
-def plot_unet(out: Path | None = None) -> None:
-    import matplotlib.pyplot as plt
-
-    fig, ax = plt.subplots(figsize=(11, 6))
-    enc = [("64 × 256²", 6.0), ("128 × 128²", 4.6), ("256 × 64²", 3.2), ("512 × 32²", 1.8)]
-    for i, (text, y) in enumerate(enc):
-        xl, xr = 1.6 + 1.0 * i, 10.4 - 1.0 * i
-        _box(ax, xl, y, 1.7, 0.6, text, fontsize=9.5)
-        _box(ax, xr, y, 1.7, 0.6, text, fontsize=9.5)
-        _arrow(ax, xl + 0.85, y, xr - 0.85, y, color="tab:green", lw=1.5, linestyle="--")
-        if i == 0:
-            ax.text(
-                6.0,
-                y + 0.12,
-                "skip: copy and concatenate",
-                ha="center",
-                fontsize=9.5,
-                color="tab:green",
-            )
-        nxt = enc[i + 1][1] if i + 1 < len(enc) else 0.6
-        nxl, nxr = (1.6 + 1.0 * (i + 1), 10.4 - 1.0 * (i + 1)) if i + 1 < len(enc) else (6, 6)
-        _arrow(ax, xl, y - 0.3, nxl - (0 if i + 1 < len(enc) else 0.9), nxt + 0.3, color="tab:red")
-        _arrow(ax, nxr + (0 if i + 1 < len(enc) else 0.9), nxt + 0.3, xr, y - 0.3, color="tab:blue")
-    _box(ax, 6.0, 0.6, 1.8, 0.6, "1024 × 16²", fc="mistyrose", ec="tab:red", fontsize=9.5)
-    _box(ax, 1.6, 7.2, 1.7, 0.55, "image 3 × 256²", fc="whitesmoke", ec="gray", fontsize=9.5)
-    _box(ax, 10.4, 7.2, 1.7, 0.55, "K × 256² scores", fc="whitesmoke", ec="gray", fontsize=9.5)
-    _arrow(ax, 1.6, 6.92, 1.6, 6.3)
-    _arrow(ax, 10.4, 6.3, 10.4, 6.92)
-    ax.text(10.6, 6.65, "1×1 conv", fontsize=9)
-    ax.text(
-        1.2,
-        2.2,
-        "encoder:\n2 × (3×3 conv, ReLU),\nthen 2×2 max pool",
-        fontsize=9.5,
-        color="tab:red",
-        ha="right",
-    )
-    ax.text(
-        10.8,
-        2.2,
-        "decoder:\nupsample ×2,\nconcatenate skip,\n2 × (3×3 conv, ReLU)",
-        fontsize=9.5,
-        color="tab:blue",
-    )
-    ax.set_xlim(-1.2, 13.2)
-    ax.set_ylim(0.0, 7.7)
-    ax.axis("off")
     _show_or_save(fig, out)
 
 
@@ -852,7 +802,6 @@ if __name__ == "__main__":
     )
     if "--save" in sys.argv:
         plot_tasks(ASSETS / "seg-tasks.png")
-        plot_unet(ASSETS / "unet.png")
         plot_unet_paper(ASSETS / "unet-paper.png")
         plot_fcn("all", ASSETS / "fcn.png")
         plot_aspp(ASSETS / "aspp.png")
