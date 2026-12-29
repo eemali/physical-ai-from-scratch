@@ -131,7 +131,7 @@ The skips add class scores, not features: each finer stage is first reduced to $
 
 **The paper uses unpadded convolutions, so the output is smaller than the input.**
 
-Each $3 \times 3$ convolution trims 1 pixel per side, so a $572 \times 572$ input tile gives a $388 \times 388$ output. The encoder maps are larger than the decoder maps they are concatenated with, so each skip copies only their centre: 88 pixels are cropped per side at the top level, then 40, 16 and 4. Upsampling is a $2 \times 2$ transposed convolution with stride 2, which doubles the size and halves the channels. The network has 23 convolution layers: 10 in the encoder, and 4 up-convolutions, 8 convolutions and the final $1 \times 1$ in the decoder.
+Each $3 \times 3$ convolution trims 1 pixel per side, so a $572 \times 572$ input tile gives a $388 \times 388$ output. The encoder maps are larger than the decoder maps they are concatenated with, so each skip copies only their centre. Upsampling is a $2 \times 2$ transposed convolution with stride 2, which doubles the size and halves the channels. The network has 23 convolution layers: 10 in the encoder, and 4 up-convolutions, 8 convolutions and the final $1 \times 1$ in the decoder.
 
 **Overlap-tile strategy:** because the output is smaller than the input, large images are segmented tile by tile. Each $388 \times 388$ output tile needs a $572 \times 572$ input tile around it, and at the image border, the missing context is filled by mirroring the image.
 
