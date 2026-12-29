@@ -1189,71 +1189,170 @@ def plot_yolact(out: Path | None = None) -> None:
 
 
 def plot_mask2former(out: Path | None = None) -> None:
-    """Mask2Former in the layout of the paper's figure: a backbone, a pixel decoder that gives
-    multi-scale features and per-pixel embeddings, and a transformer decoder whose queries each
-    predict a class and a mask. Shapes for a 512x512 image."""
-    from matplotlib.patches import Circle
+    """Mask2Former in detail, with the shape after every block for a 512x512 image, a
+    ResNet-50 backbone and N = 100 queries: the backbone and pixel decoder, one transformer
+    decoder layer, the heads, the attention-mask loop and the outputs per task."""
+    from matplotlib.patches import Circle, Rectangle
 
-    c = _Canvas(1250, 560)
+    c = _Canvas(1250, 1220)
+    dark = "#2c2c2a"
+
+    def lines(cx, ys, texts, bold_first=True):
+        for k, (y, t) in enumerate(zip(ys, texts, strict=True)):
+            c.text(cx, y, t, 10 if k == 0 and bold_first else 9.5, bold=k == 0 and bold_first)
+
+    def path(points, dashed=False, dotted=False):
+        xs, ys = zip(*points, strict=True)
+        ls = "--" if dashed else (":" if dotted else "-")
+        c.ax.plot(xs[:-1], ys[:-1], color=dark, lw=1.4, ls=ls)
+        c.arrow(points[-2:], dashed=dashed)
+
+    # 1. Backbone and pixel decoder
+    c.text(20, 18, "1. Backbone and pixel decoder (image 3 × 512 × 512)", 11, bold=True, ha="left")
+    c.box(330, 140, 240, 200, "", color="purple")
+    lines(
+        330,
+        [62, 102, 132, 162, 192],
+        [
+            "backbone (ResNet-50)",
+            "C2: 256 × 128²  (1/4)",
+            "C3: 512 × 64²  (1/8)",
+            "C4: 1024 × 32²  (1/16)",
+            "C5: 2048 × 16²  (1/32)",
+        ],
+    )
     rgb, _ = _scene_rgb()
-    c.image(rgb, 20, 200, 140, 320)
-    c.text(80, 335, "image 512 × 512", 9)
-    c.box(225, 260, 120, 80, "backbone", "ResNet or Swin", "purple")
-    c.arrow([(142, 260), (163, 260)])
-    c.box(390, 285, 130, 350, "pixel decoder", "multi-scale\ndeformable\nattention")
-    c.arrow([(287, 260), (323, 260)])
-    scales = [(150, "1/32", "16²"), (210, "1/16", "32²"), (270, "1/8", "64²")]
-    for y, name, size in scales:
-        c.box(560, y, 120, 44, name, f"256 × {size}", "teal")
-        c.arrow([(457, y), (498, y)])
-    c.box(560, 420, 120, 50, "1/4", "256 × 128²", "teal")
-    c.arrow([(457, 420), (498, 420)])
-    c.text(560, 455, "per-pixel embeddings", 9)
-    c.text(560, 110, "features for the decoder", 9)
-    # transformer decoder
+    c.image(rgb, 40, 80, 160, 200)
+    c.arrow([(162, 140), (208, 140)])
+    c.box(650, 140, 290, 200, "", color="blue")
+    lines(
+        650,
+        [62, 97, 124, 151, 178, 205],
+        [
+            "pixel decoder",
+            "C3–C5: 1×1 conv → 256 channels",
+            "flatten: 5,376 tokens × 256",
+            "6 × multi-scale deformable attention",
+            "(few sampled points per scale)",
+            "reshape into 3 maps",
+        ],
+    )
+    c.arrow([(452, 140), (503, 140)])
+    for y, text in [
+        (70, "1/32: 256 × 16²  (256 tokens)"),
+        (130, "1/16: 256 × 32²  (1,024)"),
+        (190, "1/8: 256 × 64²  (4,096)"),
+    ]:
+        c.box(1000, y, 250, 44, text, color="teal")
+        c.arrow([(797, y), (873, y)])
+    # per-pixel embeddings: up-sampled 1/8 map + lateral C2
+    c.box(560, 320, 140, 48, "1×1 conv", "lateral", "gray")
+    path([(330, 242), (330, 320), (488, 320)])
+    c.text(400, 308, "C2", 9.5)
+    c.ax.add_patch(Circle((760, 320), 16, fill=False, lw=1.3, ec=dark))
+    c.text(760, 320, "+", 13, bold=True)
+    c.arrow([(632, 320), (742, 320)])
+    path([(1000, 212), (1000, 262), (760, 262), (760, 302)])
+    c.text(880, 250, "×2 up: 64² → 128²", 9.5)
+    c.box(880, 320, 150, 48, "3×3 conv,", "then 1×1 conv", "gray")
+    c.arrow([(778, 320), (803, 320)])
+    c.box(1110, 320, 230, 60, "per-pixel embeddings E", "256 × 128²  (1/4)", "amber")
+    c.arrow([(957, 320), (993, 320)])
+
+    # 2. Transformer decoder
+    c.text(20, 405, "2. Transformer decoder: 9 layers", 11, bold=True, ha="left")
+    c.box(140, 500, 210, 84, "queries", "100 × 256, learned\n+ positional emb.", "gray")
+    c.arrow([(247, 500), (318, 500)])
+    c.ax.add_patch(Rectangle((300, 430), 460, 330, fill=False, ec="#888780", ls="--", lw=1.2))
+    c.text(530, 446, "one decoder layer (repeated 9 times)", 9.5, color="#5F5E5A")
     c.box(
-        820,
-        210,
-        190,
-        150,
-        "transformer decoder",
-        "9 layers; each layer:\nmasked attention to one\n"
-        "scale (1/32, 1/16, 1/8 in\nturn), self-attention, FFN",
-        "blue",
+        530,
+        505,
+        420,
+        72,
+        "masked cross-attention",
+        "queries → tokens of one scale (T tokens);\nscores 100 × T + attention mask (0 or −∞)",
+        "coral",
     )
-    for y, _, _ in scales:
-        c.arrow([(622, y), (723, y)])
-    c.box(820, 55, 170, 44, "N = 100 queries", "N × 256, learned", "gray")
-    c.arrow([(820, 78), (820, 133)])
-    # heads
-    c.box(1080, 140, 170, 50, "class: linear", "N × (K + 1)", "coral")
-    c.box(1080, 260, 170, 50, "mask embedding: MLP", "N × 256")
-    c.arrow([(917, 180), (993, 145)])
-    c.arrow([(917, 240), (993, 255)])
-    c.ax.add_patch(Circle((1080, 420), 16, fill=False, lw=1.3, ec="#2c2c2a"))
-    c.text(1080, 420, "·", 16, bold=True)
-    c.arrow([(1080, 286), (1080, 402)])
-    c.arrow([(622, 420), (1062, 420)])
+    c.box(530, 605, 420, 56, "self-attention", "among the 100 queries: 100 × 100 scores")
+    c.box(530, 695, 420, 56, "feed-forward", "256 → 2048 → 256, each query alone")
+    c.arrow([(530, 541), (530, 575)])
+    c.arrow([(530, 633), (530, 665)])
     c.text(
-        920,
-        412,
-        "dot product of each query\nwith every pixel's embedding",
+        530,
+        745,
+        "each part: residual connection, then layer norm; output 100 × 256",
         9,
         color="#5F5E5A",
-        va="bottom",
     )
-    c.box(1080, 500, 170, 50, "N masks, sigmoid", "N × 128²", "coral")
-    c.arrow([(1080, 437), (1080, 473)])
-    c.arrow([(994, 500), (760, 500), (760, 286)], dashed=True)
+    for y in (70, 130, 190):  # every scale feeds the decoder, one per layer
+        c.ax.plot([1125, 1200], [y, y], color=dark, lw=1.4)
+    path([(1200, 70), (1200, 485), (742, 485)])
+    c.text(970, 470, "tokens of the layer's scale", 9.5)
+    # scale schedule
+    c.text(800, 560, "layer", 9.5, ha="left", bold=True)
+    c.text(800, 588, "scale", 9.5, ha="left", bold=True)
+    scales = ["1/32", "1/16", "1/8"] * 3
+    for k, s in enumerate(scales):
+        x = 862 + 36 * k
+        c.text(x, 560, str(k + 1), 9.5)
+        c.text(x, 588, s, 9)
+    c.text(1000, 616, "T = 256, 1,024 or 4,096 tokens", 9, color="#5F5E5A")
+
+    # 3. Heads
     c.text(
-        770,
-        520,
-        "each layer's masks restrict the next layer's attention",
-        9,
+        20,
+        800,
+        "3. Heads, after every layer (and once on the initial queries)",
+        11,
+        bold=True,
         ha="left",
-        color="#5F5E5A",
-        va="top",
     )
+    path([(530, 723), (530, 850)])
+    path([(530, 820), (250, 820), (250, 850)])
+    c.box(250, 880, 230, 60, "class: linear", "100 × (K + 1)", "coral")
+    c.box(530, 880, 230, 60, "mask embedding: MLP", "100 × 256")
+    c.ax.add_patch(Circle((820, 880), 16, fill=False, lw=1.3, ec=dark))
+    c.text(820, 880, "·", 18, bold=True)
+    c.arrow([(645, 880), (802, 880)])
+    path([(1225, 320), (1240, 320), (1240, 880), (838, 880)], dotted=True)
+    c.text(980, 866, "dot product with E", 9.5)
+    c.box(820, 980, 220, 60, "masks, sigmoid", "100 × 128²", "coral")
+    c.arrow([(820, 898), (820, 948)])
+    path([(930, 980), (1180, 980), (1180, 525), (742, 525)], dashed=True)
+    c.text(
+        1170,
+        760,
+        "resize to the next\nlayer's scale,\nthreshold 0.5\n→ attention mask",
+        9.5,
+        ha="right",
+        color="#5F5E5A",
+    )
+
+    # 4. Outputs
+    c.text(
+        290,
+        1050,
+        "4. Output (last layer only), upsampled ×4 to 512 × 512",
+        11,
+        bold=True,
+        ha="left",
+    )
+    c.ax.plot([250, 250], [910, 1080], color=dark, lw=1.4)
+    c.ax.plot([820, 820], [1010, 1080], color=dark, lw=1.4)
+    c.ax.plot([250, 1000], [1080, 1080], color=dark, lw=1.4)
+    outs = [
+        (250, "semantic", "sum over queries: class prob\n× mask prob → K × 128²; argmax"),
+        (625, "instance", "top 100 (query, class) pairs;\nmasks thresholded at 0.5"),
+        (
+            1000,
+            "panoptic",
+            "confident queries; each pixel to the\nquery with the best score × mask",
+        ),
+    ]
+    for x, title, sub in outs:
+        c.arrow([(x, 1080), (x, 1108)])
+        c.box(x, 1150, 330, 80, title, sub, "gray")
     c.save(out)
 
 
