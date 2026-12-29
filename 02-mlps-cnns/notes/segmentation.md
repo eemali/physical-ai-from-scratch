@@ -106,11 +106,7 @@ The five outputs are concatenated into 1280 channels, and a $1 \times 1$ convolu
 
 **FCN's three versions share the encoder and differ only in how many skips the decoder adds.**
 
-![FCN-32s: the VGG-16 encoder, then the scores upsampled by 32 in one step](../assets/fcn-32s.png)
-
-![FCN-16s: the scores upsampled by 2 and added to 1×1 scores from pool4, then upsampled by 16](../assets/fcn-16s.png)
-
-![FCN-8s: skips from pool4 and pool3, each added after a ×2 upsampling, then upsampled by 8](../assets/fcn-8s.png)
+![FCN: the VGG-16 encoder and one decoder; FCN-32s exits after the score layer, FCN-16s after the pool4 skip, FCN-8s after the pool3 skip](../assets/fcn.png)
 
 VGG-16's fully connected layers become convolutions with the same weights: fc6 a $7 \times 7$ convolution with 4096 filters, fc7 a $1 \times 1$ convolution. The skips add class scores, not features: each finer stage is first reduced to $K$ channels by a $1 \times 1$ convolution. The ×2 upsamplings are transposed convolutions initialized to bilinear interpolation. On VOC 2011 val, the mIoU rises from 59.4 (32s) to 62.4 (16s) but only to 62.7 (8s): each finer skip helps less, which motivated full decoders (U-Net) and dilated backbones (DeepLab).
 
