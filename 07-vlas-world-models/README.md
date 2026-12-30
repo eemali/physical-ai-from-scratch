@@ -7,12 +7,12 @@ This phase covers the models that connect vision and language to robot actions: 
 | Paper | Covers |
 | --- | --- |
 | [RT-2](papers/rt-2.md) | The first VLA: actions written as text tokens, co-fine-tuning on web and robot data, constrained decoding, generalization and emergent skills, limitations |
+| [OpenVLA](papers/openvla.md) | An open 7B VLA: fused DINOv2 + SigLIP encoder, percentile action bins, Open X-Embodiment data, LoRA fine-tuning, int4 deployment |
 
 ## Still to write
 
 | Topic | Covers |
 | --- | --- |
-| OpenVLA | An open 7B VLA, fine-tuning and quantization for deployment |
 | π0 | A VLM with an action expert, continuous action chunks by flow matching |
 | GR00T | A humanoid foundation model with a slow reasoning system and a fast action system |
 | World models | Learning to predict future observations, and planning or training policies with them |

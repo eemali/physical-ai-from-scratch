@@ -100,6 +100,7 @@ nav:
   - "Phase 7: VLAs and world models":
       - Overview: 07-vlas-world-models/README.md
       - "Paper: RT-2": 07-vlas-world-models/papers/rt-2.md
+      - "Paper: OpenVLA": 07-vlas-world-models/papers/openvla.md
   - Templates:
       - Paper summary: templates/paper-summary.md
       - Concept note: templates/concept-note.md
