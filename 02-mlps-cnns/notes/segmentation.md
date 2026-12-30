@@ -405,7 +405,14 @@ $\Omega$ is the set of labelled pixels and $p_i(y_i)$ the predicted probability 
 
 ![A 4 by 4 object in a 32 by 32 image: missing it changes the mean cross-entropy by 0.07 but the Dice loss by 0.7](../assets/ce-vs-dice.png)
 
-**Example:** a $4 \times 4$ object in a $32 \times 32$ image is 1.6% of the pixels. Missing it entirely gives a mean cross-entropy of only 0.082, against 0.012 when it is found, because the 1,008 correct background pixels dominate the average.
+**Example:** a $4 \times 4$ object in a $32 \times 32$ image covers 16 of the 1,024 pixels (1.6%). Compare two predictions that differ only on those 16 pixels; every background pixel gets an object probability of 0.01 in both:
+
+| Prediction | Object probability on the object's pixels | Mean cross-entropy |
+| --- | --- | --- |
+| Object missed | 0.01 | 0.082 |
+| Object found | 0.9 | 0.012 |
+
+Missing the object puts a large loss on its 16 pixels, but the mean spreads that loss over all 1,024 pixels, so the cross-entropy rises by only 0.07.
 
 **The Dice loss measures the overlap of the predicted and true masks of each class, whatever their size.**
 
