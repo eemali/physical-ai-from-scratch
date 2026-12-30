@@ -381,13 +381,25 @@ Grounding DINO is a DETR-style detector that reads the text with a language mode
 
 #### Losses
 
+| Loss | Computes | Good for | Weakness |
+| --- | --- | --- | --- |
+| Cross-entropy | The mean of $-\log p$ of the true class over the labelled pixels | The default; smooth gradients at every pixel | Dominated by large classes |
+| Weighted cross-entropy | The same, with each class's pixels weighted, for example by inverse frequency | Rare classes | Weights need tuning; can over-predict rare classes |
+| Focal loss | Cross-entropy scaled by $(1 - p)^\gamma$, so easy pixels count less | Many easy background pixels | One more hyperparameter |
+| Dice | One minus the overlap of predicted and true masks, per class | Small objects, class imbalance | Noisy gradients for classes with few pixels |
+| Binary cross-entropy, per mask | Cross-entropy on one binary mask | Instance masks (Mask R-CNN; Mask2Former, with Dice) | The same imbalance as cross-entropy |
+
 **The standard loss is cross-entropy averaged over the pixels that are not ignored.**
 
 $$
 L_{\text{CE}} = -\frac{1}{|\Omega|} \sum_{i \in \Omega} \log p_i(y_i)
 $$
 
-$\Omega$ is the set of labelled pixels and $p_i(y_i)$ the predicted probability of pixel $i$'s true class. Pixels with an ignore label, usually 255, are left out of $\Omega$: unlabelled regions and uncertain object borders, as in Pascal VOC. Rare classes can be given larger weights.
+$\Omega$ is the set of labelled pixels and $p_i(y_i)$ the predicted probability of pixel $i$'s true class.
+
+**Pixels with the ignore label, usually 255, are left out.** These are unlabelled regions and uncertain object borders, as in Pascal VOC; they count for neither the loss nor the metric.
+
+**Rare classes can be weighted up.** Multiplying each pixel's loss by a weight for its class, such as the inverse of the class's frequency, keeps large classes from dominating.
 
 **Cross-entropy is an average over pixels, so a small object barely affects it.**
 
@@ -407,7 +419,31 @@ $p_i$ is the predicted probability of the class at pixel $i$ and $g_i$ is 1 if t
 
 The Dice loss treats every class equally, but its gradient is noisy when a class has few pixels. Cross-entropy gives smooth gradients for every pixel. The sum is the usual choice for medical images and other tasks with small structures, and Mask2Former uses it for its masks.
 
+**The focal loss is another answer to imbalance:** it scales each pixel's cross-entropy by $(1 - p)^\gamma$, so the many easy pixels count for little, as in the [object detection](object-detection.md) note.
+
+#### Training recipe
+
+**A typical recipe for semantic segmentation:**
+
+| Part | Common choice | Why |
+| --- | --- | --- |
+| Backbone | Pretrained on ImageNet | Segmentation datasets are small |
+| Augmentation | Random scaling (0.5 to 2), random crops, horizontal flips, colour jitter | Objects at many sizes; more variety from few images |
+| Crop size | Large, for example $512 \times 512$ or $512 \times 1024$ | Context matters; the whole image rarely fits in memory |
+| Optimizer and schedule | SGD with momentum (AdamW for transformers); "poly" schedule, $\text{lr} \cdot (1 - t / T)^{0.9}$ | Smooth decay to zero over training |
+| Batch norm | Synchronized across GPUs | Large crops leave only a few images per GPU, too few for reliable batch statistics |
+| Inference | Sliding windows on large images; optionally several scales and flips, averaged | Test-time augmentation adds 1 to 2 points of mIoU, at several times the cost |
+
 #### Metrics
+
+**Each task has its own main metric:**
+
+| Metric | Task | Measures |
+| --- | --- | --- |
+| mIoU | Semantic | Average over classes of the per-class IoU, over the whole dataset |
+| Dice / F1 | Semantic, medical | $2 \text{TP} / (2 \text{TP} + \text{FP} + \text{FN})$ per class |
+| Mask AP | Instance | COCO's AP, with mask IoU in place of box IoU for matching |
+| PQ | Panoptic | Segment quality times recognition quality |
 
 **Pixel accuracy is misleading, because large classes dominate it.**
 
@@ -429,12 +465,9 @@ All three counts come from the confusion matrix: TP is its diagonal entry, FN th
 
 Averaging per-image IoUs gives a different number: an image in which a class covers two pixels would count as much as one in which it covers half the image, and a class that is absent from an image has no defined IoU there.
 
-| Metric | Task | Measures |
-| --- | --- | --- |
-| mIoU | Semantic | Average over classes of the per-class IoU, over the whole dataset |
-| Dice / F1 | Semantic, medical | $2 \text{TP} / (2 \text{TP} + \text{FP} + \text{FN})$ per class |
-| Mask AP | Instance | COCO's AP, with mask IoU in place of box IoU for matching |
-| PQ | Panoptic | Segment quality times recognition quality |
+**Mask AP is COCO's AP with masks in place of boxes.**
+
+Predictions are matched to true objects by mask IoU, the overlap of the pixel sets, instead of box IoU, and AP is averaged over IoU thresholds from 0.5 to 0.95 as for boxes. Mask AP is usually lower than box AP for the same model, because matching pixel sets is stricter than matching rectangles.
 
 **Panoptic quality multiplies how well matched segments overlap by how many are matched.**
 
@@ -445,6 +478,8 @@ $$
 A predicted and a true segment of the same class match when their IoU exceeds 0.5, which makes every match unique. SQ (segmentation quality) is the mean IoU of the matches, and RQ (recognition quality) is an F1 score of the matching. PQ is computed for each class and averaged.
 
 **Example:** if two of the three objects in the figure of section 1 are segmented perfectly and the third is missed, SQ is 1, RQ is $2 / (2 + 0 + 0.5) = 0.8$, and PQ is 0.8.
+
+### 7. In practice
 
 **In practice:** robots use segmentation where a box is too coarse: a grasp planner needs the object's outline and the points on its surface, which a mask selects from a depth image. Semantic segmentation of the drivable area, lanes and sidewalks runs on camera images in driving, and bird's-eye-view networks segment the space around the vehicle from several cameras. SAM, often with Grounding DINO, is widely used to label data and to give a robot masks of objects named in an instruction. Lightweight networks, such as DeepLabv3+ with a MobileNet encoder, run in real time on embedded GPUs.
 
