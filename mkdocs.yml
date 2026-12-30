@@ -97,6 +97,9 @@ nav:
       - CNN architectures: 02-mlps-cnns/notes/cnn-architectures.md
       - Object detection: 02-mlps-cnns/notes/object-detection.md
       - Segmentation: 02-mlps-cnns/notes/segmentation.md
+  - "Phase 7: VLAs and world models":
+      - Overview: 07-vlas-world-models/README.md
+      - "Paper: RT-2": 07-vlas-world-models/papers/rt-2.md
   - Templates:
       - Paper summary: templates/paper-summary.md
       - Concept note: templates/concept-note.md
