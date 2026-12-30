@@ -85,9 +85,7 @@ Example: with a Δx range of ±0.05 m, one bin is 0.1 / 256 ≈ 0.39 mm wide, so
 
 **The loss is the VLM's ordinary next-token cross-entropy, applied to the answer tokens.**
 
-$$
-\mathcal{L} = -\sum_{t=1}^{T} \log p_\theta(y_t \mid \text{image}, \text{prompt}, y_{<t})
-$$
+$$\mathcal{L} = -\sum_{t=1}^{T} \log p_\theta(y_t \mid \text{image}, \text{prompt}, y_{\lt t})$$
 
 For a web example, $y_1, \dots, y_T$ are the words of the answer. For a robot example, $T = 8$ and $y_t$ is the bin of action dimension $t$. No regression loss and no separate action head are used.
 

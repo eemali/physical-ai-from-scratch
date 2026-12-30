@@ -64,9 +64,7 @@ The Llama tokenizer reserves only 100 special tokens, too few for 256 bins. The 
 
 **The loss is next-token cross-entropy on the action tokens only.**
 
-$$
-\mathcal{L} = -\sum_{d=1}^{7} \log p_\theta(a_d \mid \text{image}, \text{prompt}, a_{<d})
-$$
+$$\mathcal{L} = -\sum_{d=1}^{7} \log p_\theta(a_d \mid \text{image}, \text{prompt}, a_{\lt d})$$
 
 Here $a_d$ is the bin of action dimension $d$. Unlike RT-2, there is no co-fine-tuning with web data: training uses robot data only.
 

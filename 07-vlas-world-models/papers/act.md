@@ -83,11 +83,9 @@ The decoder's k inputs are fixed position embeddings, as in DETR, where each que
 
 **L1 reconstruction of the action chunk, plus a weighted KL term.**
 
-$$
-\mathcal{L} = \lVert \hat{a}_{t:t+k} - a_{t:t+k} \rVert_1 + \beta \cdot D_{KL}\big(q_\phi(z \mid a_{t:t+k}, \bar{o}_t) \parallel \mathcal{N}(0, I)\big)
-$$
+$$\mathcal{L} = \lVert \hat{a} _{t:t+k} - a_{t:t+k} \rVert_1 + \beta \cdot D_{KL}\big(q_\phi(z \mid a_{t:t+k}, \bar{o} _t) \parallel \mathcal{N}(0, I)\big)$$
 
-Here $\bar{o}_t$ is the observation without images (the joint positions), and β = 10. The paper found L1 more precise than L2 for actions.
+Here $\bar{o} _t$ is the observation without images (the joint positions), and β = 10. The paper found L1 more precise than L2 for actions.
 
 **Training hyperparameters**
 
