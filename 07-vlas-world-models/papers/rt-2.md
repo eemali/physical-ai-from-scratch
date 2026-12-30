@@ -125,39 +125,19 @@ Fine-tuning on the small robot dataset alone gradually overwrites what the model
 
 **RT-2 matches RT-1 on seen tasks and roughly doubles its success on unseen ones.**
 
-![Results: success on seen and unseen tasks for six models, and on emergent-skill tasks for four models](../assets/rt2-results.png)
-
-| Model | Seen tasks | Unseen objects (easy / hard) | Unseen backgrounds (easy / hard) | Unseen environments (easy / hard) | Unseen average |
-| --- | --- | --- | --- | --- | --- |
-| R3M | 45 | 32 / 14 | 13 / 9 | 0 / 2 | 12 |
-| VC-1 | 63 | 34 / 10 | 13 / 3 | 0 / 0 | 10 |
-| RT-1 | 92 | 31 / 43 | 71 / 9 | 26 / 14 | 32 |
-| MOO | 75 | 58 / 48 | 38 / 41 | 19 / 3 | 35 |
-| RT-2-PaLI-X-55B | 91 | 70 / 62 | 96 / 48 | 63 / 35 | 62 |
-| RT-2-PaLM-E-12B | 93 | 84 / 76 | 75 / 71 | 36 / 33 | 62 |
+![Generalization: success on seen tasks and on unseen objects, backgrounds and environments for six models](../assets/rt2-generalization.png)
 
 The paper reports about 6,000 evaluation trials in total.
 
 **Emergent skills: RT-2 acts on concepts that appear only in the web data.**
 
-| Category | Example of the kind of command | RT-1 | RT-2-PaLI-X-55B | RT-2-PaLM-E-12B |
-| --- | --- | --- | --- | --- |
-| Symbol understanding | Move an object onto a drawn symbol or number | 16 | 82 | 36 |
-| Reasoning | Math, logos, nutrition, colours | 16 | 46 | 43 |
-| Person recognition | Move an object towards a named person | 20 | 53 | 43 |
-| Average | | 17 | 60 | 40 |
+![Emergent skills: success on symbol understanding, reasoning and person recognition for four models](../assets/rt2-emergent.png)
 
-The robot data contains none of these concepts, so the skill must come from web pre-training.
+The tests cover symbol understanding (move an object onto a drawn symbol or number), reasoning (math, logos, nutrition, colours) and person recognition (move an object towards a named person). The robot data contains none of these concepts, so the skill must come from web pre-training.
 
 **Ablation: model size and co-fine-tuning both matter (RT-2-PaLI-X, unseen average).**
 
-| Size | Training | Unseen average (%) |
-| --- | --- | --- |
-| 5B | From scratch | 9 |
-| 5B | Fine-tuning on robot data | 42 |
-| 5B | Co-fine-tuning | 44 |
-| 55B | Fine-tuning on robot data | 52 |
-| 55B | Co-fine-tuning | 63 |
+![Ablation: unseen average success of RT-2-PaLI-X at 5B and 55B, trained from scratch, by fine-tuning or by co-fine-tuning](../assets/rt2-ablation.png)
 
 Pre-training on the web is essential (9% against 42%), a larger model generalizes better, and co-fine-tuning adds most at the large size.
 
