@@ -26,14 +26,9 @@ RT-2 and its successor RT-2-X (trained on Open X-Embodiment data) have 55B param
 
 ![Architecture: the image goes through DINOv2 and SigLIP, the features are concatenated and projected into Llama 2 7B together with the prompt, which writes 7 action tokens](../assets/openvla-architecture.png)
 
-| Step | Shape | What happens |
-| --- | --- | --- |
-| 1. Image | 224 × 224 × 3 | One third-person camera frame; no history |
-| 2. Two vision encoders | 256 × 1024 and 256 × 1152 | DINOv2 ViT-L/14 and SigLIP So400m/14 each cut the image into 16 × 16 = 256 patches |
-| 3. Concatenate | 256 × 2176 | The two features of each patch are joined channel-wise |
-| 4. MLP projector | 256 × 4096 | A 2-layer MLP maps each patch to Llama's embedding size: 256 image tokens |
-| 5. Llama 2 7B | | Reads the image tokens and the prompt "In: What action should the robot take to [instruction]? Out:" |
-| 6. Output | 7 tokens | One token per action dimension, then de-tokenized into the end-effector command |
+**The input is a single third-person image.**
+
+One 224 × 224 frame, with no wrist camera and no earlier frames. Each encoder cuts it into 16 × 16 = 256 patches of 14 × 14 pixels, so both produce 256 tokens and can be joined patch by patch.
 
 **Two encoders give complementary features.**
 
@@ -81,13 +76,9 @@ Here $a_d$ is the bin of action dimension $d$. Unlike RT-2, there is no co-fine-
 
 ![Data pipeline: Open X-Embodiment, filtered to manipulation with a third-person camera and single-arm end-effector control, gives 970k trajectories weighted with Octo's mixture](../assets/openvla-data.png)
 
-| Item | Detail |
-| --- | --- |
-| Source | Open X-Embodiment: more than 70 datasets and 2M trajectories from many robot types |
-| Filter | Manipulation only, at least one third-person camera, single-arm end-effector control |
-| Mixture | Octo's dataset weights; DROID added at 10% and removed for the last third of training |
-| Compute | 64 A100 GPUs for 14 days (21,500 A100-hours), batch size 2048 |
-| Schedule | 27 epochs, fixed learning rate 2e-5 with no warm-up |
+**Training took 64 A100 GPUs for 14 days.**
+
+That is 21,500 A100-hours, with a batch size of 2048, 27 epochs and a fixed learning rate of 2e-5 without warm-up.
 
 **Training ran for many more epochs than is usual for an LLM or VLM.**
 
@@ -98,7 +89,6 @@ The authors kept training until the action-token accuracy on the training data p
 | Choice | Finding |
 | --- | --- |
 | Image resolution | 384 × 384 gave no gain over 224 × 224 but took about 3× longer to train, so 224 was kept |
-| Vision encoder | Fine-tuning it beat freezing it |
 | Learning rate | 2e-5 was best in a sweep over orders of magnitude |
 
 ## Results
@@ -190,7 +180,7 @@ The effect of the base VLM's size, and several other design choices, were left f
 <details markdown="1">
 <summary>How does OpenVLA differ from RT-2?</summary>
 
-The recipe is the same: a pretrained VLM fine-tuned to write 256-bin action tokens. OpenVLA is open, 7B instead of 55B, built on Llama 2 with a fused DINOv2 + SigLIP encoder, trained on 970k Open X-Embodiment trajectories from many robots, and trained on robot data only, without co-fine-tuning on web data. It sets bins by the 1st–99th percentile and overwrites the last 256 Llama tokens. Despite being 8× smaller, it beats RT-2-X by 16.5 points.
+The recipe is the same: a pretrained VLM fine-tuned to write 256-bin action tokens. OpenVLA is open, 7B instead of 55B, built on Llama 2 with a fused DINOv2 + SigLIP encoder, trained on 970k Open X-Embodiment trajectories from many robots, and trained on robot data only, without co-fine-tuning on web data. It sets bins by the 1st–99th percentile and overwrites the last 256 Llama tokens. Despite having 7× fewer parameters, it beats RT-2-X by 16.5 points.
 
 </details>
 
