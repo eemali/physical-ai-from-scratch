@@ -325,7 +325,7 @@ The output is a map in which every pixel belongs to at most one segment: each th
 
 | Step | Operation | Runs | Output for a $1024 \times 1024$ image |
 | --- | --- | --- | --- |
-| 1. Image encoder | ViT-H (632 million parameters), pretrained as a masked autoencoder: $16 \times 16$ patches, 32 blocks, a neck to 256 channels | Once per image, about 0.15 s on an A100 | Image embedding: $256 \times 64 \times 64$ |
+| 1. Image encoder | ViT-H (632 million parameters), pretrained as a masked autoencoder: $16 \times 16$ patches; 32 blocks, mostly windowed attention for speed, with every 8th block global for whole-image context; a neck to 256 channels | Once per image, about 0.15 s on an A100 | Image embedding: $256 \times 64 \times 64$ |
 | 2. Prompt encoder | Points and boxes become tokens; an optional rough mask becomes a dense map | Once per prompt | $n \times 256$ tokens; $256 \times 64 \times 64$, added to the image embedding |
 | 3. Mask decoder | A two-way transformer on the tokens and the 4,096 image tokens, then upsampling and dot products | Once per prompt, about 50 ms on a CPU | 4 masks of $256 \times 256$ and 4 predicted IoUs |
 | 4. Output | 3 masks for one ambiguous prompt, 1 for several prompts; upsampled to the image and thresholded at 0 | | Binary masks at the image size |
