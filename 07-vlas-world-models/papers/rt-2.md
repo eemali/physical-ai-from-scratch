@@ -118,7 +118,7 @@ Fine-tuning on the small robot dataset alone gradually overwrites what the model
 | --- | --- |
 | Where | A multi-TPU cloud service, queried by the robot over the network |
 | Speed | 55B model: 1–3 Hz. 5B model: about 5 Hz |
-| Constrained decoding | For a robot prompt, only the 256 action tokens may be sampled, so every output is a valid action |
+| Constrained decoding | For a robot prompt, only the 256 action tokens may be sampled, so every output is a valid action. For a vision-language prompt, the full vocabulary stays allowed, so the same model still answers in words |
 | Loop | Execute the command, take a new frame and repeat, until the terminate flag is set |
 
 ## Results
