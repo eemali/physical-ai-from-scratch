@@ -137,8 +137,12 @@ With LoRA, a new task can be learned in 10–15 hours on a single A100 GPU. Free
 | --- | --- |
 | bfloat16 | About 15 GB of GPU memory; about 6 Hz on one RTX 4090, without compilation or speculative decoding |
 | int4 | Same success as bfloat16 at less than half the memory |
-| int8 | Lower success because it ran at only 1.2 Hz on an A5000, which changed the robot's dynamics compared with the training data |
+| int8 | Lower success: it ran at only 1.2 Hz on an A5000 (against 3 Hz for int4), which changed the robot's dynamics compared with the training data |
 | Serving | A REST server lets a robot query a model that runs on a separate GPU machine |
+
+**int8 is slower than bfloat16 on most GPUs; int4 is faster.**
+
+Quantization adds operations to convert the weights back during inference. For int8, this overhead outweighs the saving, so inference slows down on most GPUs. int4 moves half as much data from GPU memory again, and that saving compensates for the overhead, so it reaches a higher throughput. The gains are largest on newer GPUs such as the RTX 4090 and the H100, and frameworks such as TensorRT-LLM can speed inference up further.
 
 **Lesson: control frequency matters as much as accuracy.**
 
