@@ -221,7 +221,7 @@ The web data contains images and text, not movements. It teaches the model which
 <details markdown="1">
 <summary>How would you make an RT-2-style model run on a robot in real time?</summary>
 
-Use a smaller backbone (a few billion parameters, as in OpenVLA), quantize it (INT8 or INT4) and run it with an optimized inference engine on an on-board GPU. Predict a chunk of future actions per forward pass instead of one action, so that the controller runs faster than the model. Alternatively, split the system: a slow VLM for understanding and planning, and a small fast policy or action expert for control, as π0 does.
+Use a smaller backbone (a few billion parameters, as in OpenVLA), quantize it (INT8 or INT4) and run it with an optimized inference engine on an on-board GPU. Predict a chunk of future actions per forward pass instead of one action: while the model computes the next chunk, a fast controller executes the current one step by step, for example a chunk of 10 actions from a 5 Hz model gives 50 commands per second. In RT-2, however, each action is 8 tokens decoded one at a time, so a chunk of 10 actions means 80 tokens and a much slower pass; chunking pays off only when the chunk is produced cheaply, either in parallel (π0's flow-matching action expert) or as a few compressed tokens (the FAST tokenizer). Alternatively, split the system: a slow VLM for understanding and planning, and a small fast policy or action expert for control, as π0 does.
 
 </details>
 
