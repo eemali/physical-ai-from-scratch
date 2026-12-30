@@ -1362,7 +1362,7 @@ def plot_sam(out: Path | None = None) -> None:
     The three masks for a point on the left disc are drawn from the synthetic scene."""
     from matplotlib.patches import Circle, Rectangle
 
-    c = _Canvas(1250, 1160)
+    c = _Canvas(1250, 1250)
     dark = "#2c2c2a"
 
     def path(points, dashed=False):
@@ -1379,10 +1379,15 @@ def plot_sam(out: Path | None = None) -> None:
     c.text(90, 195, "3 × 1024 × 1024", 9)
     c.box(430, 120, 440, 130, "", color="purple")
     for y, t, b in [
-        (72, "image encoder: ViT-H, MAE pretrained", True),
-        (102, "16×16 patches → 4,096 tokens × 1,280", False),
-        (127, "32 blocks: windowed attention, 4 global", False),
-        (152, "neck: 1×1 and 3×3 conv → 256 channels", False),
+        (68, "image encoder: ViT-H, MAE pretrained", True),
+        (94, "16×16 patches → 4,096 tokens × 1,280", False),
+        (
+            124,
+            "32 blocks: windowed (14×14) for local detail;\n"
+            "every 8th global for whole-image context",
+            False,
+        ),
+        (162, "neck: 1×1 and 3×3 conv → 256 channels", False),
     ]:
         c.text(430, y, t, 10 if b else 9.5, bold=b)
     c.arrow([(152, 120), (208, 120)])
@@ -1396,14 +1401,29 @@ def plot_sam(out: Path | None = None) -> None:
     c.text(20, 255, "2. Prompt encoder", 11, bold=True, ha="left")
     c.box(180, 310, 300, 50, "point", "PE(x, y) + foreground or background")
     c.box(180, 380, 300, 50, "box", "2 corner points, each PE + corner")
-    c.box(520, 345, 230, 56, "sparse prompt tokens", "n × 256", "coral")
+    c.box(
+        520,
+        345,
+        250,
+        60,
+        "sparse prompt tokens",
+        "n × 256 (one click: 2, with\na padding 'not a point' token)",
+        "coral",
+    )
     path([(332, 310), (370, 310), (370, 345), (403, 345)])
     path([(332, 380), (370, 380), (370, 345), (403, 345)])
     c.box(180, 460, 300, 50, "mask (optional)", "256 × 256, a rough earlier mask", "gray")
     c.box(830, 460, 230, 56, "2 strided convs, 1×1 conv", "256 × 64 × 64")
     c.arrow([(332, 460), (713, 460)])
     path([(947, 460), (1100, 460), (1100, 120), (1028, 120)])
-    c.text(830, 503, "dense prompt, added to the image embedding", 9.5)
+    c.text(
+        830,
+        510,
+        "dense prompt, added to the image embedding;\n"
+        "no mask: a learned 'no mask' embedding instead",
+        9.5,
+        va="top",
+    )
 
     # 3. Mask decoder
     c.text(
@@ -1420,46 +1440,53 @@ def plot_sam(out: Path | None = None) -> None:
     path([(520, 373), (520, 583)])
     c.box(1010, 610, 260, 50, "image tokens", "4,096 × 256, + positional enc.", "teal")
     path([(1010, 136), (1010, 583)])
-    c.ax.add_patch(Rectangle((50, 670), 1170, 130, fill=False, ec="#888780", ls="--", lw=1.2))
+    c.ax.add_patch(Rectangle((50, 670), 1170, 140, fill=False, ec="#888780", ls="--", lw=1.2))
     c.text(
         635,
         688,
-        "two-way transformer: 2 layers of these 4 steps, then a final tokens → image attention",
+        "two-way transformer (attention scores shown; cross-attention inner width 128)",
         9.5,
         color="#5F5E5A",
     )
+    c.text(1205, 688, "× 2 layers", 11, bold=True, ha="right")
     steps = [
-        (200, "1. self-attention", "tokens ↔ tokens"),
-        (480, "2. cross-attention", "tokens → image"),
-        (760, "3. MLP", "each token: 256 → 2048 → 256"),
-        (1040, "4. cross-attention", "image → tokens: updates image"),
+        (200, "1. self-attention", "tokens ↔ tokens\n(5 + n) × (5 + n)"),
+        (480, "2. cross-attention", "tokens → image\n(5 + n) × 4,096"),
+        (760, "3. MLP", "each token alone\n256 → 2048 → 256"),
+        (1040, "4. cross-attention", "image → tokens, updates image\n4,096 × (5 + n)"),
     ]
     for k, (x, t, sub) in enumerate(steps):
-        c.box(x, 745, 250, 56, t, sub, "coral" if "cross" in t else "blue")
+        c.box(x, 750, 250, 66, t, sub, "coral" if "cross" in t else "blue")
         if k:
-            c.arrow([(x - 280 + 125, 745), (x - 125, 745)])
+            c.arrow([(x - 280 + 125, 750), (x - 125, 750)])
     c.arrow([(520, 635), (520, 668)])
     c.arrow([(1010, 635), (1010, 668)])
-    # outputs of the decoder
-    c.box(200, 870, 250, 56, "IoU token → MLP", "4 predicted IoUs", "coral")
-    c.box(480, 870, 250, 56, "mask tokens → MLP each", "4 templates × 32")
-    c.box(1040, 870, 250, 56, "2 transposed convs, ×4 up", "32 × 256 × 256", "teal")
-    c.arrow([(200, 800), (200, 840)])
-    c.arrow([(480, 800), (480, 840)])
-    c.arrow([(1040, 800), (1040, 840)])
-    c.ax.add_patch(Circle((760, 870), 16, fill=False, lw=1.3, ec=dark))
-    c.text(760, 870, "·", 18, bold=True)
-    c.arrow([(607, 870), (742, 870)])
-    c.arrow([(913, 870), (778, 870)])
-    c.text(760, 840, "dot product at every pixel", 9.5)
-    c.box(760, 965, 220, 56, "4 mask logits", "4 × 256 × 256", "coral")
-    c.arrow([(760, 888), (760, 935)])
+    # final attention, then the heads
+    c.box(340, 870, 330, 56, "5. final cross-attention", "tokens → image, once", "coral")
+    c.arrow([(340, 810), (340, 840)])
+    path([(1100, 810), (1100, 830), (560, 830), (560, 870), (507, 870)])
+    c.text(800, 822, "updated image tokens", 9, color="#5F5E5A")
+    c.box(200, 975, 250, 56, "IoU token → MLP", "4 predicted IoUs", "coral")
+    c.box(480, 975, 250, 56, "mask tokens → MLP each", "4 templates × 32")
+    c.arrow([(260, 898), (200, 945)])
+    c.arrow([(420, 898), (480, 945)])
+    c.box(
+        1040, 975, 300, 66, "2 transposed convs, ×4 up", "256 × 64² → 64 × 128² → 32 × 256²", "teal"
+    )
+    c.arrow([(1100, 830), (1100, 940)])
+    c.ax.add_patch(Circle((760, 975), 16, fill=False, lw=1.3, ec=dark))
+    c.text(760, 975, "·", 18, bold=True)
+    c.arrow([(607, 975), (742, 975)])
+    c.arrow([(888, 975), (778, 975)])
+    c.text(760, 945, "dot product at every pixel", 9.5)
+    c.box(760, 1065, 220, 56, "4 mask logits", "4 × 256 × 256", "coral")
+    c.arrow([(760, 993), (760, 1035)])
 
     # 4. Output
-    c.text(20, 1015, "4. Output", 11, bold=True, ha="left")
-    c.text(30, 1050, "one ambiguous prompt: masks 2–4, with their IoUs", 9.5, ha="left")
-    c.text(30, 1075, "several prompts: mask 1 alone", 9.5, ha="left")
-    c.text(30, 1100, "upsample to 1024², crop the padding, resize, threshold at 0", 9.5, ha="left")
+    c.text(20, 1110, "4. Output", 11, bold=True, ha="left")
+    c.text(30, 1145, "one ambiguous prompt: masks 2–4, with their IoUs", 9.5, ha="left")
+    c.text(30, 1170, "several prompts: mask 1 alone", 9.5, ha="left")
+    c.text(30, 1195, "upsample to 1024², crop the padding, resize, threshold at 0", 9.5, ha="left")
     yy, xx = torch.meshgrid(torch.arange(96), torch.arange(96), indexing="ij")
     disc = inst == 1
     masks = [
@@ -1469,16 +1496,16 @@ def plot_sam(out: Path | None = None) -> None:
     ]
     for k, (m, name, iou) in enumerate(masks):
         x0 = 860 + 125 * k
-        c.image(_overlay(rgb, [m], [(0.12, 0.47, 0.71)]), x0, 1010, x0 + 100, 1110)
-        c.text(x0 + 50, 1125, f"{name}: IoU {iou:.2f}", 9)
+        c.image(_overlay(rgb, [m], [(0.12, 0.47, 0.71)]), x0, 1105, x0 + 100, 1205)
+        c.text(x0 + 50, 1220, f"{name}: IoU {iou:.2f}", 9)
     c.text(
         1047,
-        1145,
+        1240,
         "3 masks for the point on the left disc (IoUs illustrative)",
         8.5,
         color="#5F5E5A",
     )
-    path([(870, 965), (1035, 965), (1035, 1005)])
+    path([(870, 1065), (1035, 1065), (1035, 1100)])
     c.save(out)
 
 
