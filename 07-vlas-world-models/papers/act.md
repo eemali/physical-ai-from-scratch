@@ -82,27 +82,34 @@ Executing each chunk to its end before looking again would make motion jerky at 
 
 The executed action is the weighted average $\sum_i w_i A_t[i] / \sum_i w_i$, with weights $w_i = \exp(-m \cdot i)$, where $w_0$ belongs to the oldest prediction. This gives smooth motion without extra training cost.
 
-## Conditional VAE
+## Model (training and testing)
 
 **A latent "style" variable z lets the policy represent different ways of doing the task.**
 
-With a plain regression loss, a policy trained on varied human demonstrations learns their average, which can be a motion nobody performed. ACT trains the policy as the decoder of a conditional VAE, so z can capture how this particular demonstration was performed.
+With a plain regression loss, a policy trained on varied human demonstrations learns their average, which can be a motion nobody performed. ACT trains the policy as the decoder of a conditional VAE (CVAE), so z can capture how this particular demonstration was performed.
 
-![CVAE: in training, an encoder turns joints and the future actions into z and the decoder reconstructs the actions; at inference the encoder is discarded and z = 0](../assets/act-cvae.png)
+![ACT model: in training, a CVAE encoder turns the joints and the action sequence into z, and the policy predicts the action sequence from four camera images, the joints and z; in testing, the CVAE encoder is dropped and z = 0](../assets/act-model.png)
 
-| Part | Training | Inference |
+The figure follows the layout of the paper's detailed architecture figure, redrawn; the paper numbers its linear layers 1, 2, 4, 5, 6, 7, renumbered here 1 to 6.
+
+| Part | Training | Testing |
 | --- | --- | --- |
 | CVAE encoder | A transformer reads a [CLS] token, the joint positions and the k future actions, and outputs the mean and variance of z. Images are left out for speed | Discarded |
 | z | Sampled from that Gaussian | Set to 0, the mean of the prior, so the output is deterministic |
 | Decoder (the policy) | Reconstructs the action chunk from the images, the joints and z | Predicts the action chunk from the images, the joints and z = 0 |
 
-## Architecture
+**Each input gets its own linear projection to the 512-dimensional embedding.**
+
+| Linear layer | Part | Maps | Shape |
+| --- | --- | --- | --- |
+| 1 | CVAE encoder | Each action of the action sequence | 14 → 512 |
+| 2 | CVAE encoder | Joint positions | 14 → 512 |
+| 3 | CVAE encoder | [CLS] output → z_mean and z_std | 512 → 64 |
+| 4 | Policy | Image features of each camera | 512 → 512 |
+| 5 | Policy | Joint positions | 14 → 512 |
+| 6 | Policy | z | 32 → 512 |
 
 **The policy is a DETR-style transformer: ResNet features in, a fixed set of queries out.**
-
-![Architecture: four images through ResNet-18 give 1200 tokens, which with the joint and z tokens go into a 4-layer encoder; a 7-layer decoder with k fixed queries outputs a k × 14 action chunk](../assets/act-architecture.png)
-
-**Each query of the decoder becomes one future action.**
 
 The decoder's k inputs are fixed position embeddings, as in DETR, where each query becomes one object box. Through cross-attention to the encoder output, query i produces the action for step t + i, and all k actions come out in one forward pass.
 
@@ -224,7 +231,7 @@ Human demonstrations of the same task vary. A regression policy learns their ave
 <details markdown="1">
 <summary>Why is z set to 0 at test time?</summary>
 
-The KL term pushes the distribution of z towards the prior N(0, I), and there is no future action sequence at test time to encode. Setting z to the prior's mean gives one deterministic, typical style of motion, which is what a robot should execute reliably. Sampling z would give varied behaviour that is harder to predict.
+The KL term pushes the distribution of z towards the prior N(0, I), and there is no future action sequence at test time to encode. Setting z to the prior's mean gives one deterministic, typical style of motion, which is what a robot should execute reliably. Sampling z would make the robot act differently each time it sees the same scene, which makes its behaviour less repeatable.
 
 </details>
 
