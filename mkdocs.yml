@@ -97,6 +97,9 @@ nav:
       - CNN architectures: 02-mlps-cnns/notes/cnn-architectures.md
       - Object detection: 02-mlps-cnns/notes/object-detection.md
       - Segmentation: 02-mlps-cnns/notes/segmentation.md
+  - "Phase 5: Generative models":
+      - Overview: 05-generative-models/README.md
+      - Diffusion models: 05-generative-models/notes/diffusion.md
   - "Phase 6: RL and imitation":
       - Overview: 06-rl-imitation/README.md
       - "Paper: ACT": 06-rl-imitation/papers/act.md
