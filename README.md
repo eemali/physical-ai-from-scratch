@@ -39,7 +39,7 @@ flowchart TB
 | 3. Transformers | Attention, positional encoding, efficiency, ViT |
 | 4. LLMs and VLMs | Scaling, fine-tuning, DPO, CLIP, VLM architectures |
 | 5. Generative models | VAE, diffusion, flow matching |
-| 6. RL and imitation | PPO, SAC, behaviour cloning, ACT, Diffusion Policy |
+| [6. RL and imitation](06-rl-imitation/README.md) | PPO, SAC, behaviour cloning, ACT, Diffusion Policy |
 | [7. VLAs and world models](07-vlas-world-models/README.md) | RT-2, OpenVLA, π0, GR00T, world models |
 | 8. Deployment | Quantization, ONNX and TensorRT, latency and throughput, real-time inference |
 

@@ -8,7 +8,6 @@ This phase covers the models that connect vision and language to robot actions: 
 | --- | --- |
 | [RT-2](papers/rt-2.md) | The first VLA: actions written as text tokens, co-fine-tuning on web and robot data, constrained decoding, generalization and emergent skills, limitations |
 | [OpenVLA](papers/openvla.md) | An open 7B VLA: fused DINOv2 + SigLIP encoder, percentile action bins, Open X-Embodiment data, LoRA fine-tuning, int4 deployment |
-| [ACT](papers/act.md) | ALOHA hardware, action chunking, temporal ensembling, the conditional VAE, a DETR-style policy, ablations |
 
 ## Still to write
 
