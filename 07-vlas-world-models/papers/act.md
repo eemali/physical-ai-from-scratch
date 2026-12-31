@@ -10,7 +10,7 @@
 
 ## One-line summary
 
-The paper introduces ALOHA, a two-arm teleoperation system costing under $20k, and ACT (Action Chunking with Transformers), a policy that predicts chunks of future actions with a transformer trained as a conditional VAE. From about 10–20 minutes of demonstrations per task, ACT learns fine two-arm tasks such as slotting a battery or opening a cup, with 84–96% success on four of the six real tasks.
+The paper introduces ALOHA (A Low-cost Open-source Hardware System for Bimanual Teleoperation), a two-arm teleoperation system costing under $20k, and ACT (Action Chunking with Transformers), a policy that predicts chunks of future actions with a transformer trained as a conditional VAE, which reduces compounding errors. From about 10 minutes of demonstrations per task, ACT learns fine two-arm tasks such as slotting a battery or opening a cup, with 84–96% success on four of the six real tasks.
 
 ## Problem
 
@@ -25,15 +25,42 @@ Tasks such as threading a cable tie or slotting a battery need millimetre precis
 | Compounding errors | Each small mistake moves the robot to a state the demonstrations never covered, where the next mistake is larger |
 | Varied human demonstrations | People perform the same task differently and pause at different moments, so the same observation can be followed by different actions |
 
+**Earlier fixes for compounding errors do not suit fine manipulation.**
+
+| Approach | Idea | How it works | Why it falls short here |
+| --- | --- | --- | --- |
+| Expert corrections (DAgger and its variants) | Collect data in the states the policy itself reaches | Run the learned policy on the robot, have the expert label the correct action in the states it visits (or take over when it goes wrong), add these to the data and retrain; repeat | Expert annotation is slow, and awkward to do through teleoperation |
+| Noise injection during collection (DART) | Make the demonstrations include recoveries | Add small random noise to the robot's commands while the expert teleoperates; the robot drifts slightly, and the expert's corrections are recorded | Small errors cause outright failure in fine tasks and reduce the operator's dexterity |
+| Offline synthetic corrections | Create recovery data without the robot | Take states from the recorded demonstrations, perturb them artificially, generate the matching observations and label each with the action back to the demonstrated path | Works only with low-dimensional states or for specific task types such as grasping |
+| **Action chunking (ACT)** | Make fewer decisions, so fewer errors accumulate | Predict the next k actions from the current observation in one pass and average the overlapping chunks (temporal ensembling) | Needs only the original demonstrations |
+
 ## ALOHA hardware
 
 **ALOHA records demonstrations by letting the operator move small leader arms that the robot's arms copy.**
 
-![ALOHA: two leader arms moved by the operator, two follower arms copying their joints at 50 Hz, four cameras, and what is recorded per step](../assets/act-aloha.png)
+![ALOHA: the leader arms set target joints for a PID controller that drives the follower arms; the action label is the leader's joint positions, the observation is the follower's joint positions and four camera images](../assets/act-aloha.png)
 
-**The action is a joint position, not an end-effector pose.**
+**ALOHA uses joint-space mapping: the follower copies the leader's joint angles.**
 
-Each step records 14 target joint positions (6 joints and a gripper for each arm), read from the leader arms at 50 Hz. Joint-space teleoperation avoids inverse kinematics and lets the operator use the arms' full range.
+| | Joint-space mapping | Task-space mapping |
+| --- | --- | --- |
+| What is copied | Each joint angle of the leader, to the same joint of the follower | The position and orientation of the gripper |
+| Input device | A replica of the robot arm (the leader arm) | A VR controller, a SpaceMouse or any other device |
+| Inverse kinematics | Not needed | Needed at every step, to turn the gripper pose into joint angles |
+
+**Why joint space works better for fine manipulation, according to the paper:**
+
+| Reason | Explanation |
+| --- | --- |
+| No IK failures near singularities | Fine tasks often bring the 6-DoF arm, which has no redundant joints, close to singular poses, where standard inverse kinematics often fails. Copying joint angles always works within the joint limits |
+| Fast control | Without IK, each step needs less computation, so latency is lower and control can run at a high rate |
+| Steadier motion | The leader arm's weight keeps the operator from moving too fast and damps small hand tremors |
+
+The authors saw better results on precise tasks with joint-space mapping than with a hand-held VR controller.
+
+**The action is the leader's joint positions, not an end-effector pose.**
+
+The joint positions of the leader arms, which are the human operator's input, are recorded and used as the actions: 14 values per step (6 joints and a gripper for each arm), at 50 Hz. Using the leader's joint positions rather than the follower's is important: the force applied is implicitly set by the difference between them, through the low-level PID controller. The observations are the follower arms' current joint positions and the images from the 4 cameras.
 
 ## Action chunking
 
@@ -105,7 +132,7 @@ Here $\bar{o} _t$ is the observation without images (the joint positions), and �
 | Real | Slide Ziploc, Slot Battery, Open Cup, Thread Velcro, Prep Tape, Put On Shoe |
 | Simulated (MuJoCo) | Transfer Cube, Bimanual Insertion, each with scripted and with human demonstrations |
 
-Real tasks use 50 demonstrations each (100 for Thread Velcro). Episodes last 8–14 seconds (400–700 steps), so each task has about 10–20 minutes of data. One policy is trained per task.
+Real tasks use 50 demonstrations each (100 for Thread Velcro). Episodes last 8–14 seconds (400–700 steps), so most tasks have about 10 minutes of data. One policy is trained per task.
 
 ## Results
 
